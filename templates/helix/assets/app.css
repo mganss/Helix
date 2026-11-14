@@ -1,0 +1,38 @@
+/* Embedded into the executable (<HelixEmbeddedAssets>assets</HelixEmbeddedAssets>) and served at https://app.helix.local/app.css. */
+:root { color-scheme: dark; font: 15px 'Segoe UI', sans-serif; background: #11151c; color: #ecf0f6; }
+* { box-sizing: border-box; }
+/* The title bar stays put; only the content below it scrolls. */
+body { margin: 0; border: 1px solid #363e4b; width: var(--window-client-width, 100%); height: var(--window-client-height, 100vh); display: flex; flex-direction: column; overflow: hidden; }
+.content { flex: 1; overflow: auto; scrollbar-color: #364255 transparent; }
+[data-window-active="false"] body { border-color: #242a33; }
+/* With --system-frame, Windows draws the title bar and border. */
+body.system-frame { border: 0; }
+.titlebar { flex: none; width: 100%; height: 44px; display: flex; align-items: center; padding-left: 18px; background: #181e27; app-region: drag; -webkit-app-region: drag; window-drag: drag; user-select: none; }
+.brand { font-size: 12px; letter-spacing: .08em; color: #aab8cc; flex: 1; }
+.caption-controls { display: flex; height: 100%; margin: 0; app-region: no-drag; -webkit-app-region: no-drag; window-drag: no-drag; }
+.caption-controls button { border: 0; border-radius: 0; width: 48px; padding: 0; background: transparent; color: #c6d1df; font: 17px 'Segoe UI Symbol', sans-serif; }
+.caption-controls button:hover { background: #303b4a; }
+.caption-controls .close:hover { background: #c42b3b; color: white; }
+main { max-width: 620px; margin: 70px auto; padding: 0 28px; }
+.eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .14em; color: #79c5af; }
+h1 { font-size: 48px; font-weight: 550; letter-spacing: -.04em; margin: 14px 0; }
+p { color: #96a5b9; line-height: 1.6; }
+#greeting { margin-top: 32px; }
+label.check { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; }
+label.check input { flex: none; margin: 0; padding: 0; }
+label { display: block; font-size: 12px; color: #aab8cc; margin-bottom: 8px; }
+.row { display: flex; gap: 10px; }
+input { flex: 1; min-width: 0; background: #1b2330; border: 1px solid #364255; border-radius: 7px; padding: 11px 13px; color: white; font: inherit; }
+input:focus { outline: 2px solid #79c5af; outline-offset: 2px; }
+button { border: 0; border-radius: 7px; padding: 11px 17px; background: #8cdbc2; color: #10261f; font: 600 13px 'Segoe UI', sans-serif; cursor: pointer; }
+button:hover { background: #a7ead5; }
+.recent { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 16px 0 0; padding: 0; }
+.recent button { background: #1b2330; color: #c6d1df; border: 1px solid #364255; padding: 6px 12px; font-weight: 400; }
+.recent button:hover { background: #242e3d; }
+.counter { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #2b3442; margin-top: 36px; padding-top: 24px; }
+.counter strong { font-size: 28px; font-weight: 500; }
+.counter span { font-size: 12px; color: #96a5b9; margin-left: 9px; }
+.secondary { background: #242e3d; color: #d7e2f2; }
+.secondary:hover { background: #35445a; }
+.footnote { font-size: 11px; margin-top: 36px; }
+@media (max-width: 600px) { main { margin-top: 38px; } h1 { font-size: 36px; } }

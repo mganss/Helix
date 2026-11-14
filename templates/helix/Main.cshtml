@@ -1,0 +1,30 @@
+@{
+    Layout = new Shell { SystemFrame = State.SystemFrame };
+}
+@functions {
+    public HelloWorld.AppState State { get; init; } = new();
+}
+<main id="content">
+    <span class="eyebrow">NATIVE WINDOWS. YOUR HTML.</span>
+    <h1>@(State.Shout ? $"HELLO, {State.Name.ToUpperInvariant()}!" : $"Hello, {State.Name}.")</h1>
+    <p>A small desktop window, built with Razor and WebView2.</p>
+    <form action="greet" id="greeting">
+        <label for="name">Your name</label>
+        <div class="row">
+            <input id="name" name="name" value="@State.Name" autocomplete="off" maxlength="120" on:keydown.escape="clear" />
+            <button type="submit">Say hello</button>
+        </div>
+        <label class="check"><input type="checkbox" id="shout" name="shout" checked="@State.Shout" /> Shout</label>
+    </form>
+    @if (State.Recent.Count > 0)
+    {
+        <ul class="recent" aria-label="Recent names">
+            @foreach (var name in State.Recent)
+            {
+                <li data-key="@name"><button type="button" on:click="pick" on:contextmenu="forget" data-value-name="@name" title="Right-click to forget">@name</button></li>
+            }
+        </ul>
+    }
+    @await RenderAsync(new Counter { Count = State.Count, Busy = State.Busy })
+    <p class="footnote">Drag the title bar. Resize a corner. Try Win + Arrow or Alt + Space.</p>
+</main>

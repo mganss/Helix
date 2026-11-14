@@ -1,0 +1,39 @@
+using System.Runtime.InteropServices;
+using Helix.Interop;
+
+namespace Helix;
+
+internal static unsafe class Native
+{
+    internal static nint Create(string title, string html, string script, WindowOptions options,
+        delegate* unmanaged[Cdecl]<nint, char*, void> message,
+        delegate* unmanaged[Cdecl]<nint, void> dispatch, nint state, nint owner = 0, uint? background = null)
+    {
+        var host = new WindowsHost(html, script,
+            options.AssetDirectory is null ? "" : Path.GetFullPath(options.AssetDirectory), options.ResolveUserDataDirectory(),
+            options.MinimumWidth, options.MinimumHeight, options.ResolveDevTools(), options.IconPath, message, dispatch, state);
+        host.Resizable = options.Resizable;
+        host.SystemFrame = options.SystemFrame;
+        host.DebuggingPort = options.ResolveDebuggingPort();
+        host.StartHidden = !options.ShowOnStart;
+        host.Backdrop = options.Backdrop;
+        try { host.SetBackground(background ?? options.BackgroundColor); return host.Create(title, options.Width, options.Height, owner); }
+        catch { host.Dispose(); throw; }
+    }
+    internal static WindowsHost Get(nint handle) => (WindowsHost)GCHandle.FromIntPtr(handle).Target!;
+    internal static int Run(nint handle) => Get(handle).Run();
+    internal static string Error(nint handle) => Get(handle).Stage;
+    internal static string Hex(int value)
+    {
+        const string digits = "0123456789ABCDEF";
+        Span<char> result = stackalloc char[8];
+        var number = unchecked((uint)value);
+        for (var i = 7; i >= 0; i--) { result[i] = digits[(int)(number & 15)]; number >>= 4; }
+        return new string(result);
+    }
+    internal static void Destroy(nint handle) => Get(handle).Dispose();
+    internal static void Dispatch(nint handle) => Get(handle).Dispatch();
+    internal static int Post(nint handle, string json) => Get(handle).Post(json);
+    internal static void Command(nint handle, int command) => Get(handle).Command(command);
+    internal static void Execute(nint handle, string script, delegate* unmanaged[Cdecl]<nint, int, char*, void> callback, nint state) => Get(handle).Execute(script, callback, state);
+}

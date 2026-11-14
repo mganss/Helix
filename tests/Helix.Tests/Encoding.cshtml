@@ -1,0 +1,6 @@
+@inherits Helix.RazorView
+@namespace Helix.Tests.Views
+@removeTagHelper *, Microsoft.AspNetCore.Mvc.Razor
+@functions { public string Text {get;init;} = ""; public bool Disabled {get;init;} }
+<input value="@Text" disabled="@Disabled" data-state="@Disabled" />
+<p>@Text</p>

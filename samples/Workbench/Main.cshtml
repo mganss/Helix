@@ -1,0 +1,184 @@
+@functions {
+    internal Workbench.Workspace State { get; init; } = new();
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none';" />
+    <title>Helix Workbench · Northstar</title>
+    <link rel="stylesheet" href="/app.css" />
+    <script src="/editor.js" defer></script>
+</head>
+<body on:keydown.ctrl.p.prevent="palette" on:keydown.ctrl.s.prevent="save" on:keydown.ctrl.w.prevent="closeActive" on:keydown.ctrl.b.prevent="sidebar" on:keydown.ctrl.j.prevent="panel" on:keydown.escape="dismiss">
+    <header class="titlebar" aria-label="Window title bar">
+        <span class="monogram" aria-hidden="true">h</span>
+        <nav class="menubar" aria-label="Application">
+            <button id="file-menu-button" popovertarget="file-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="file-menu">File</button>
+            <button on:click="save">Save</button>
+            <button on:click="sidebar">View</button>
+            <button on:click="run">Run</button>
+            <button on:click="panel">Terminal</button>
+        </nav>
+        <button class="command-center" on:click="palette" data-value-mode="files" title="Go to file (Ctrl+P)">
+            @Raw(Workbench.Icons.Svg("search"))<span>northstar</span><span class="command-hint">Ctrl P</span>
+        </button>
+        <div class="layout-actions">
+            <button on:click="sidebar" aria-label="Toggle Explorer" title="Toggle Explorer (Ctrl+B)">@Raw(Workbench.Icons.Svg("sidebar"))</button>
+            <button on:click="panel" aria-label="Toggle bottom panel" title="Toggle panel (Ctrl+J)">@Raw(Workbench.Icons.Svg("panel"))</button>
+            <button on:click="notes" aria-label="Toggle workspace notes" title="Toggle workspace notes">@Raw(Workbench.Icons.Svg("notes"))</button>
+        </div>
+        <form class="caption-controls" action="window/menu">
+            <button type="submit" formaction="window/minimize" aria-label="Minimize">@Raw(Workbench.Icons.Svg("chrome-minimize"))</button>
+            <button type="submit" formaction="window/maximize" aria-label="Maximize or restore"><span class="maximize-icon">@Raw(Workbench.Icons.Svg("chrome-maximize"))</span><span class="restore-icon">@Raw(Workbench.Icons.Svg("chrome-restore"))</span></button>
+            <button type="submit" formaction="window/close" aria-label="Close window" class="close-window">@Raw(Workbench.Icons.Svg("close"))</button>
+        </form>
+    </header>
+    <div id="file-menu" class="dropdown" popover role="menu" aria-labelledby="file-menu-button">
+        <button role="menuitem" on:click="palette" data-value-mode="files">Open file… <kbd>Ctrl P</kbd></button>
+        <button role="menuitem" on:click="save" disabled="@(State.Active is null)">Save in session <kbd>Ctrl S</kbd></button>
+        <button role="menuitem" on:click="closeActive" disabled="@(State.Active is null)">Close editor <kbd>Ctrl W</kbd></button>
+        <hr role="separator" />
+        <button role="menuitem" on:click="palette" data-value-mode="commands">Commands… <kbd>Ctrl Shift P</kbd></button>
+    </div>
+    <div class="workbench @(!State.Sidebar ? "sidebar-off" : "") @(!State.Notes ? "notes-off" : "")">
+        <nav class="activitybar" aria-label="Workspace views">
+            @foreach (var view in new[] { ("explorer", "files", "Explorer"), ("search", "search", "Search"), ("changes", "branch", "Session changes"), ("run", "run", "Run demo"), ("about", "grid", "About this sample") })
+            {
+                <button class="activity @(State.View == view.Item1 && State.Sidebar ? "active" : "")" on:click="view" data-value-view="@view.Item1" aria-label="@view.Item3" title="@view.Item3" aria-pressed="@(State.View == view.Item1 && State.Sidebar ? "true" : "false")">@Raw(Workbench.Icons.Svg(view.Item2))</button>
+            }
+            <span class="activity-spacer"></span>
+            <span class="local-avatar" title="Local workspace">N</span>
+            <button class="activity" on:click="palette" data-value-mode="commands" aria-label="Commands" title="Commands (Ctrl+Shift+P)">@Raw(Workbench.Icons.Svg("settings"))</button>
+        </nav>
+        @if (State.Sidebar)
+        {
+            <aside class="sidebar" aria-label="Primary sidebar">
+                <div class="pane-heading"><span>@(State.View switch { "search" => "Search", "changes" => "Session changes", "run" => "Run & explore", "about" => "About", _ => "Explorer" })</span><button on:click="palette" data-value-mode="commands" aria-label="More commands">@Raw(Workbench.Icons.Svg("ellipsis"))</button></div>
+                @if (State.View == "explorer")
+                {
+                    <div class="workspace-label"><span class="workspace-icon">N</span><div><strong>Northstar</strong><small>LOCAL WORKSPACE</small></div><span class="online-dot"></span></div>
+                    <div class="section-heading">FILES <span>@State.Documents.Count</span></div>
+                    <div class="file-tree" aria-label="Workspace files">
+                        @foreach (var group in State.Documents.GroupBy(d => d.Path.Contains('/') ? d.Path[..d.Path.LastIndexOf('/')] : ""))
+                        {
+                            @if (group.Key.Length > 0)
+                            {
+                                <button class="folder" on:click="folder" data-value-path="@group.Key" aria-expanded="@(!State.Collapsed.Contains(group.Key) ? "true" : "false")"><span class="chevron">@Raw(Workbench.Icons.Svg(State.Collapsed.Contains(group.Key) ? "chevron-right" : "chevron-down"))</span>@Raw(Workbench.Icons.Svg("folder"))@group.Key</button>
+                            }
+                            @if (!State.Collapsed.Contains(group.Key))
+                            {
+                                @foreach (var doc in group)
+                                {
+                                    <button class="file @(State.ActivePath == doc.Path ? "selected" : "") @(group.Key.Length == 0 ? "root-file" : "")" on:click="open" data-value-path="@doc.Path" aria-current="@(State.ActivePath == doc.Path ? "true" : "false")"><span class="file-type @doc.Language.ToLowerInvariant()">@Raw(Workbench.Icons.Document(doc.Language))</span><span>@doc.Name</span>@if (doc.Dirty) { <span class="dirty-dot" aria-label="Unsaved changes"></span> }</button>
+                                }
+                            }
+                        }
+                    </div>
+                    <div class="sidebar-bottom"><div class="section-heading">WORKING LOCALLY</div><p>Your ideas. Your space.<br />No accounts required.</p><span class="local-label">@Raw(Workbench.Icons.Svg("check")) Session in memory</span></div>
+                }
+                else if (State.View == "search")
+                {
+                    <div class="sidebar-content"><input id="search" name="search" value="@State.Query" placeholder="Search the workspace" aria-label="Search workspace" autocomplete="off" /><p class="muted">Search file names and document text.</p>
+                    @foreach (var doc in State.Matches)
+                    { <button class="search-result" on:click="open" data-value-path="@doc.Path"><strong>@doc.Name</strong><small>@doc.Path</small></button> }
+                    @if (State.Query.Length > 0 && !State.Matches.Any()) { <p class="muted">No matches found.</p> }</div>
+                }
+                else if (State.View == "changes")
+                {
+                    <div class="sidebar-content"><p class="muted">Changes since your last session save.</p>
+                    @foreach (var doc in State.Documents.Where(d => d.Dirty))
+                    { <button class="search-result" on:click="open" data-value-path="@doc.Path"><strong>@doc.Name <span class="accent">M</span></strong><small>@doc.Path</small></button> }
+                    @if (!State.Documents.Any(d => d.Dirty)) { <p class="empty-message">@Raw(Workbench.Icons.Svg("check")) All caught up.<small>No unsaved changes.</small></p> }</div>
+                }
+                else if (State.View == "run")
+                {
+                    <div class="sidebar-content"><h2>A little momentum.</h2><p class="muted">Try the demo output, then make this workspace your own.</p><button class="primary" on:click="run">@Raw(Workbench.Icons.Svg("run")) Run demo</button><p class="fine-print">Simulated output. No compiler or process is started.</p></div>
+                }
+                else
+                {
+                    <div class="sidebar-content"><span class="about-mark">h</span><h2>Helix Workbench</h2><p class="muted">A desktop editor surface built with C#, Razor, and WebView2.</p><p class="muted">Original graphite and mint styling, informed by a live VS Code DOM inspection.</p><p class="fine-print">Bundled documents, saves, notes, and terminal commands stay in memory for this session.</p><p class="fine-print">Icons: <a href="https://github.com/microsoft/vscode-codicons">Codicons</a> by Microsoft and contributors, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Selected SVGs combined into a sprite.</p></div>
+                }
+            </aside>
+        }
+        <main class="center" aria-label="Editor workspace">
+            <section class="editor-pane" aria-label="Document editor">
+                <div class="editor-toolbar">
+                    <div class="tabs" role="tablist" aria-label="Open documents">
+                    @foreach (var path in State.OpenPaths)
+                    {
+                        var doc = State.Documents.Find(d => d.Path == path)!;
+                        <div class="tab @(State.ActivePath == path ? "selected" : "")" data-key="@path">
+                            <button role="tab" aria-selected="@(State.ActivePath == path ? "true" : "false")" aria-controls="document-surface" on:click="open" data-value-path="@path"><span class="file-type">@Raw(Workbench.Icons.Document(doc.Language))</span>@doc.Name@if (doc.Dirty) { <span class="dirty-dot" aria-label="Unsaved changes"></span> }</button>
+                            <button class="close-tab" on:click="close" data-value-path="@path" aria-label="Close @doc.Name">@Raw(Workbench.Icons.Svg("close"))</button>
+                        </div>
+                    }
+                    </div>
+                    <button class="run-button" on:click="run" aria-label="Run demo" title="Run demo">@Raw(Workbench.Icons.Svg("run"))</button>
+                </div>
+                @if (State.Active is { } active)
+                {
+                    <div class="breadcrumbs"><span>northstar</span>@foreach (var part in active.Path.Split('/')) { @Raw(Workbench.Icons.Svg("chevron-right"))<span>@part</span> }<span class="language-tag">@active.Language</span></div>
+                    <div id="document-surface" class="document-surface" data-hook="editor" data-props="@active.Path" data-document="@active.Path" data-code="@active.Text" data-language="@active.Language" aria-label="@active.Name editor"></div>
+                }
+                else
+                {
+                    <div id="editor-welcome" class="welcome"><span class="about-mark">h</span><h1>Make something yours.</h1><p>Every good idea starts somewhere.</p><button on:click="palette" data-value-mode="files">Open a file <kbd>Ctrl P</kbd></button></div>
+                }
+            </section>
+            @if (State.Panel)
+            {
+                <section class="bottom-panel" aria-label="Bottom panel">
+                    <div class="panel-heading"><div role="tablist" aria-label="Panel views">
+                    @foreach (var panel in new[] { ("terminal", "Terminal"), ("output", "Output"), ("problems", "Problems") })
+                    { <button role="tab" aria-selected="@(State.PanelTab == panel.Item1 ? "true" : "false")" class="@(State.PanelTab == panel.Item1 ? "selected" : "")" on:click="panelTab" data-value-tab="@panel.Item1">@panel.Item2 @if (panel.Item1 == "problems") { <span class="count">0</span> }</button> }
+                    </div><span class="panel-kind">@if (State.PanelTab == "terminal") { @Raw(Workbench.Icons.Svg("terminal-powershell"))<span>demo shell</span> } else { <span>Northstar</span> }</span><button on:click="clearTerminal" aria-label="Clear terminal" title="Clear terminal">@Raw(Workbench.Icons.Svg("refresh"))</button><button on:click="panel" aria-label="Close panel">@Raw(Workbench.Icons.Svg("close"))</button></div>
+                    @if (State.PanelTab == "terminal")
+                    {
+                        <div id="terminal-body" class="terminal-body"><pre>@string.Join("\n", State.Terminal)</pre><form action="terminal" class="terminal-prompt"><label for="terminal-command"><span>northstar</span> <span class="muted">›</span></label><input id="terminal-command" name="command" autocomplete="off" aria-label="Demo terminal command" spellcheck="false" /></form></div>
+                    }
+                    else if (State.PanelTab == "output")
+                    {
+                        <div class="output"><span class="accent">@Raw(Workbench.Icons.Svg("check"))</span> Demo output <span class="muted">/ Northstar</span><pre>Hello, possibilities.
+
+This is a simulated run. Your next idea goes here.</pre><span class="muted">No compiler or process was started.</span></div>
+                    }
+                    else
+                    { <div class="problems-empty">@Raw(Workbench.Icons.Svg("check"))<span>No diagnostics.<small>This sample does not run a language server.</small></span></div> }
+                </section>
+            }
+        </main>
+        @if (State.Notes)
+        {
+            <aside class="notes" aria-label="Workspace notes">
+                <div class="pane-heading"><span>@Raw(Workbench.Icons.Svg("notes")) Workspace</span><button on:click="notes" aria-label="Close workspace notes">@Raw(Workbench.Icons.Svg("close"))</button></div>
+                <div class="notes-content"><span class="eyebrow">A SPACE TO THINK</span><h1>Good things<br />start here.</h1><p class="muted">A quiet corner for the ideas behind your code.</p>
+                    <div class="project-summary"><span class="workspace-icon">N</span><div><strong>Northstar</strong><small>C# · Razor · .NET 10</small></div><span class="online-dot"></span></div>
+                    <div class="section-heading">SCRATCHPAD <span>LOCAL</span></div>
+                    <ul class="note-list">@foreach (var note in State.NotesList) { <li>@note</li> }</ul>
+                    <form action="addNote" class="note-form"><label for="note">Capture a thought</label><textarea id="note" name="note" placeholder="What are you working on?" rows="3" maxlength="500" required></textarea><button type="submit">Add note @Raw(Workbench.Icons.Svg("arrow"))</button></form>
+                    <div class="shortcut-card"><span class="eyebrow">STAY IN THE FLOW</span><button on:click="palette" data-value-mode="files"><span>Go to file</span><kbd>Ctrl P</kbd></button><button on:click="palette" data-value-mode="commands"><span>Commands</span><kbd>Ctrl Shift P</kbd></button><button on:click="save"><span>Save in session</span><kbd>Ctrl S</kbd></button></div>
+                </div>
+                <div class="notes-footer"><span class="online-dot"></span> Local notes · saved for this session</div>
+            </aside>
+        }
+    </div>
+    <footer class="statusbar"><span class="status-brand">@Raw(Workbench.Icons.Svg("code")) HELIX</span><span class="branch-label">@Raw(Workbench.Icons.Svg("branch")) northstar</span><span class="status-message" role="status">@State.Status</span><span class="status-spacer"></span><span id="cursor-position">Ln 1, Col 1</span><span class="encoding">Spaces: 4</span><span class="encoding">UTF-8</span><span>@(State.Active?.Language ?? "Plain text")</span><button on:click="notes" aria-label="Workspace notes">@Raw(Workbench.Icons.Svg("bell"))</button></footer>
+    @if (State.Palette is { } mode)
+    {
+        <div class="palette-scrim" on:click.self="dismiss"><section class="palette" role="dialog" aria-modal="true" aria-label="@(mode == "files" ? "Go to file" : "Command palette")" data-palette=""><div class="palette-input">@Raw(Workbench.Icons.Svg("search"))<input id="palette-query" name="paletteQuery" value="@State.PaletteQuery" placeholder="@(mode == "files" ? "Go to a file…" : "Type a command…")" aria-label="@(mode == "files" ? "Find file" : "Find command")" autocomplete="off" /><button on:click="dismiss" aria-label="Close palette"><kbd>Esc</kbd></button></div><div class="palette-label">@(mode == "files" ? "WORKSPACE FILES" : "COMMANDS")</div><div class="palette-results">
+        @if (mode == "files")
+        {
+            @foreach (var doc in State.Documents.Where(d => d.Path.Contains(State.PaletteQuery, StringComparison.OrdinalIgnoreCase)))
+            { <button class="palette-result" on:click="open" data-value-path="@doc.Path">@Raw(Workbench.Icons.Svg("code"))<strong>@doc.Name</strong><small>@doc.Path</small></button> }
+        }
+        else
+        {
+            @foreach (var command in new[] { ("save", "File: Save in session", "Ctrl S"), ("sidebar", "View: Toggle Explorer", "Ctrl B"), ("panel", "View: Toggle bottom panel", "Ctrl J"), ("notes", "View: Toggle workspace notes", ""), ("run", "Run: Show demo output", "") }.Where(c => c.Item2.Contains(State.PaletteQuery, StringComparison.OrdinalIgnoreCase)))
+            { <button class="palette-result" on:click="choose" data-value-command="@command.Item1"><strong>@command.Item2</strong><kbd>@command.Item3</kbd></button> }
+        }
+        </div><div class="palette-footer">↑ ↓ to navigate <span>Enter to open</span></div></section></div>
+    }
+</body>
+</html>

@@ -1,0 +1,15 @@
+@functions {
+    public int Count { get; init; }
+    public bool Busy { get; init; }
+}
+<form action="increment" id="counter" class="counter">
+    <div><strong>@Count</strong><span>@(Busy ? " counting…" : " native C# callbacks")</span></div>
+    @if (Busy)
+    {
+        <button type="submit" formaction="cancel/increment" id="stop" class="secondary">Stop</button>
+    }
+    else
+    {
+        <button type="submit" id="increment" class="secondary">Increment</button>
+    }
+</form>

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Drives a published HelloWorld (or template) executable from outside, through helix-probe. Run: scripts/smoke.ps1 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../tools/Helix.Probe/Helix.Probe.csproj" />
+    <Compile Include="../Helix.WindowTests/InputDesktop.cs" Link="InputDesktop.cs" />
+  </ItemGroup>
+</Project>

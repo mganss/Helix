@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src data:; form-action 'none'; base-uri 'none';" />
+    <title>Helix · Hello, world</title>
+    <link rel="stylesheet" href="/app.css" />
+</head>
+<body class="@(SystemFrame ? "system-frame" : null)">
+    @if (!SystemFrame)
+    {
+        <header class="titlebar" aria-label="Window title bar">
+            <span class="brand">HELIX / HELLO WORLD</span>
+            <form class="caption-controls" action="window/menu">
+                <button type="submit" formaction="window/minimize" aria-label="Minimize">&minus;</button>
+                <button type="submit" formaction="window/maximize" aria-label="Maximize or restore">&#x25A1;</button>
+                <button type="submit" formaction="window/close" aria-label="Close" class="close">&times;</button>
+            </form>
+        </header>
+    }
+    <div class="content">@RenderBody()</div>
+</body>
+</html>
+@functions {
+    /// <summary>Windows draws the title bar and borders, so the page draws neither.</summary>
+    public bool SystemFrame { get; init; }
+}
+

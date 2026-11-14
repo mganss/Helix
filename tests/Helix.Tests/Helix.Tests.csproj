@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+<PropertyGroup><OutputType>Exe</OutputType><AddRazorSupportForMvc>true</AddRazorSupportForMvc><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
+<ItemGroup><FrameworkReference Include="Microsoft.AspNetCore.App" /><ProjectReference Include="../../src/Helix/Helix.csproj" /></ItemGroup>
+</Project>

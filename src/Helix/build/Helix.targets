@@ -1,0 +1,21 @@
+<Project>
+  <!-- <HelixEmbeddedAssets>wwwroot</HelixEmbeddedAssets> embeds that folder's files; with WindowOptions.EmbeddedAssets they are
+       served at https://app.helix.local/<path>, so no asset folder has to ship beside the executable. -->
+  <ItemGroup Condition="'$(HelixEmbeddedAssets)' != ''">
+    <EmbeddedResource Include="$(HelixEmbeddedAssets)/**/*" LogicalName="helix/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- Hot reload under `dotnet watch` in Debug builds. PublishAot turns startup hooks off, and dotnet watch needs them; set
+       unconditionally here, so the order this file and the ILLink targets are imported in does not matter. Publishing is
+       unaffected. The source path of the embedded assets lets the window serve them from disk and swap changed files in the
+       page, without a rebuild. <HelixHotReload>false</HelixHotReload> turns all of this off. -->
+  <PropertyGroup Condition="'$(HelixHotReload)' != 'false' and '$(Configuration)' == 'Debug' and '$(_IsPublishing)' != 'true'">
+    <HelixHotReload>true</HelixHotReload>
+    <StartupHookSupport>true</StartupHookSupport>
+    <MetadataUpdaterSupport>true</MetadataUpdaterSupport>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(HelixHotReload)' == 'true' and '$(HelixEmbeddedAssets)' != ''">
+    <AssemblyMetadata Include="Helix.AssetSource" Value="$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(HelixEmbeddedAssets)'))" />
+    <EmbeddedResource Update="$(HelixEmbeddedAssets)/**/*" Watch="false" />
+  </ItemGroup>
+</Project>

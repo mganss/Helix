@@ -1,0 +1,10 @@
+Codicons by Microsoft Corporation and contributors
+Source: https://github.com/microsoft/vscode-codicons
+Package: @vscode/codicons 0.0.46-24
+https://www.npmjs.com/package/@vscode/codicons/v/0.0.46-24
+
+The selected SVG artwork is licensed under Creative Commons Attribution 4.0 International:
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+Selected SVGs were combined into codicons.svg symbols. Their original viewBox values and drawing geometry are preserved. Dimensions and color are inherited from the sample's SVG elements. No icon font or upstream runtime code is bundled.

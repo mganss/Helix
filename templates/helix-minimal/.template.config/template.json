@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Helix",
+  "classifications": ["Desktop", "WebView2", "Razor", "Native AOT"],
+  "identity": "Helix.Desktop.Minimal.CSharp",
+  "name": "Helix minimal static Razor desktop app",
+  "shortName": "helix-minimal",
+  "sourceName": "Minimal",
+  "preferNameDirectory": true,
+  "tags": {"language": "C#", "type": "project"}
+}

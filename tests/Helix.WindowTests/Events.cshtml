@@ -1,0 +1,251 @@
+@functions {
+    public Helix.WindowTests.ProbeState State { get; init; } = new();
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Helix window tests</title>
+    <style>table { border-collapse: collapse; } td { padding: 0; height: 20px; line-height: 20px; }</style>
+    @if (State.HotAssets)
+    {
+        <link rel="stylesheet" href="/hot.css" />
+    }
+</head>
+<body>
+    @if (State.Manual)
+    {
+        <section id="manual" style="border: 2px solid #0a7; padding: 8px; margin-bottom: 8px">
+            <strong>Manual test panel</strong>
+            <div>
+                <button type="button" on:click="manual-tray">Add tray icon</button>
+                <button type="button" on:click="manual-notify">Show notification</button>
+                <button type="button" on:click="manual-notify" data-value-variant="info">… info icon</button>
+                <button type="button" on:click="manual-notify" data-value-variant="legacy">… as Windows Forms</button>
+                <button type="button" on:click="manual-notify" data-value-variant="plain">… no icon</button>
+                <button type="button" on:click="manual-toast">Show toast</button>
+                <button type="button" on:click="manual-toast-progress">Update toast progress</button>
+                <button type="button" on:click="manual-toast-clear">Clear toasts and unregister</button>
+                <button type="button" on:click="manual-print">Print…</button>
+                <button type="button" on:click="manual-print" data-value-system="true">System print dialog…</button>
+                <button type="button" on:click="manual-find" data-value-kind="find">Find "toast"</button>
+                <button type="button" on:click="manual-find" data-value-kind="quiet">… without find bar</button>
+                <button type="button" on:click="manual-find" data-value-kind="previous">Previous match</button>
+                <button type="button" on:click="manual-find" data-value-kind="next">Next match</button>
+                <button type="button" on:click="manual-find" data-value-kind="stop">Stop find</button>
+                <button type="button" on:click="manual-copy" data-value-kind="image">Copy image</button>
+                <button type="button" on:click="manual-copy" data-value-kind="html">Copy HTML</button>
+                <button type="button" on:click="manual-copy" data-value-kind="files">Copy files</button>
+                <button type="button" on:click="manual-copy" data-value-kind="read">Read clipboard</button>
+                <button type="button" on:click="manual-shell" data-value-kind="flash">Flash in 3 s</button>
+                <button type="button" on:click="manual-shell" data-value-kind="awake">Prevent sleep on/off</button>
+                <button type="button" on:click="manual-shell" data-value-kind="startup">Start at sign-in on/off</button>
+                <button type="button" on:click="manual-shell" data-value-kind="protocol">Register links</button>
+                <button type="button" on:click="manual-shell" data-value-kind="unprotocol">Unregister links</button>
+                <button type="button" on:click="manual-shell" data-value-kind="trash">Move a file to the Recycle Bin</button>
+                <button type="button" on:click="manual-backdrop" data-value-kind="mica" data-value-frame="custom">Mica window</button>
+                <button type="button" on:click="manual-backdrop" data-value-kind="acrylic" data-value-frame="custom">Acrylic window</button>
+                <button type="button" on:click="manual-backdrop" data-value-kind="mica" data-value-frame="system">Mica, system frame</button>
+                <button type="button" on:click="manual-menu-bar">Menu bar window</button>
+                <button type="button" on:click="manual-progress" data-value-value="0.4" data-value-state="normal">Progress 40%</button>
+                <button type="button" on:click="manual-progress" data-value-value="0.7" data-value-state="paused">Paused 70%</button>
+                <button type="button" on:click="manual-progress" data-value-value="0.9" data-value-state="error">Error 90%</button>
+                <button type="button" on:click="manual-progress" data-value-value="0" data-value-state="busy">Indeterminate</button>
+                <button type="button" on:click="manual-progress" data-value-value="none" data-value-state="normal">Clear progress</button>
+                <button type="button" on:click="manual-badge" data-value-count="3">Badge 3</button>
+                <button type="button" on:click="manual-badge" data-value-count="42">Badge 42</button>
+                <button type="button" on:click="manual-badge" data-value-count="150">Badge 150</button>
+                <button type="button" on:click="manual-badge" data-value-count="0">Clear badge</button>
+            </div>
+            <div>
+                <button type="button" on:click="manual-open">Open file…</button>
+                <button type="button" on:click="manual-save">Save file…</button>
+                <button type="button" on:click="manual-folder">Pick folder…</button>
+                <button type="button" on:click="manual-menu">Native menu…</button>
+            </div>
+            <pre id="drag-diag" data-ignore style="font: 12px monospace; margin: 4px 0">page drag events appear here</pre>
+            <script>
+                // Page-side drag diagnostics: what the page sees of a drag (types, files, the effect the source allows), and for
+                // dragover, where it is and the effect the page answered, each time that changes. The last 8 lines are kept.
+                const dragLines = [];
+                let lastOver = '';
+                const dragNote = line => {
+                    dragLines.unshift(`${new Date().toLocaleTimeString()} ${line}`); dragLines.length = Math.min(dragLines.length, 8);
+                    document.getElementById('drag-diag').textContent = dragLines.join('\n');
+                };
+                for (const type of ['dragenter', 'drop']) document.addEventListener(type, e => {
+                    const d = e.dataTransfer;
+                    if (type === 'dragenter') lastOver = '';
+                    dragNote(`${type} on ${e.target.id || e.target.tagName}: types=[${[...(d?.types ?? [])].join(', ')}] files=${d?.files.length} effectAllowed=${d?.effectAllowed}`);
+                }, true);
+                // Bubbling and added after the bridge's listener, so it sees the bridge's answer.
+                document.addEventListener('dragover', e => {
+                    const over = `dragover on ${e.target.id || e.target.tagName} at ${e.clientX},${e.clientY}: dropEffect=${e.dataTransfer?.dropEffect} prevented=${e.defaultPrevented}`;
+                    if (over.replace(/ at \S+/, '') !== lastOver.replace(/ at \S+/, '')) dragNote(over);
+                    lastOver = over;
+                });
+            </script>
+            <ol id="manual-log" style="max-height: 120px; overflow: auto; font: 12px monospace">
+                @foreach (var line in State.ManualLog)
+                {
+                    <li>@line</li>
+                }
+            </ol>
+        </section>
+    }
+    <input id="search" on:input.debounce.150="search" value="@State.Query" />
+    <div on:click="outer">
+        <button type="button" id="inner" on:click.stop="inner">stop</button>
+        <button type="button" id="bubble" on:click="inner">bubble</button>
+    </div>
+    <div id="self" on:click.self="self"><span id="child">child</span></div>
+    <input id="keys" on:keydown.ctrl.k="palette" on:keydown.enter="enter" />
+    <button type="button" id="throttle" on:click.throttle.400="tap">throttle</button>
+    <button type="button" id="dbl" on:dblclick="dbl" on:auxclick="aux" data-value-row-id="7">dbl</button>
+    <pre id="log">@State.Log</pre>
+    <ul id="keyed">
+        @foreach (var item in State.Items)
+        {
+            <li data-key="@item">@item</li>
+        }
+    </ul>
+    <p id="outside">outside @State.Status</p>
+    <button type="button" id="status-button" on:click="status">status</button>
+    @await Region("status", () => new Status { Text = State.Status })
+    <input type="range" id="volume" name="volume" min="0" max="1" step="0.05" value="@State.Volume" />
+    <input type="number" id="index" name="index" value="@State.Index" />
+    <button type="button" id="press" on:pointerdown="down" on:pointerup="up">press</button>
+    <textarea id="notes" name="notes">@State.Notes</textarea>
+    <select id="choice" name="choice">
+        @foreach (var option in new[] { "a", "b", "c" })
+        {
+            <option value="@option" selected="@(State.Choice == option)">@option</option>
+        }
+    </select>
+    <select id="several" name="several" multiple><option value="x">x</option><option value="y">y</option><option value="z">z</option></select>
+    <form id="multi" action="multi">
+        <label><input type="checkbox" name="tags" value="a" checked /> a</label>
+        <label><input type="checkbox" name="tags" value="b" /> b</label>
+        <label><input type="checkbox" name="tags" value="c" checked /> c</label>
+        <input type="file" id="doc" name="doc" />
+    </form>
+    <form id="compose" action="compose">
+        <input id="draft" name="draft" value="@State.Draft" />
+        <input type="checkbox" id="urgent" name="urgent" checked="@State.Urgent" />
+    </form>
+    <input id="quiet" name="quiet" value="@State.Quiet" />
+    <input id="silent" name="silent" value="@State.Silent" /> <output id="silent-shown">@State.Silent</output>
+    <input id="ime" name="ime" value="@State.Ime" />
+    <form id="lazy-form" action="lazy-submit">
+        <input id="lazy" name="lazy" value="@State.Lazy" on:keydown.enter="lazy-enter" />
+        <input type="number" id="lazy-count" name="lazyCount" value="@State.LazyCount" />
+        <input id="ime-in-form" name="imeForm" />
+    </form>
+    <input type="checkbox" id="lazy-check" name="lazyCheck" checked="@State.LazyCheck" />
+    <select id="lazy-pick" name="lazyPick"><option value="m">m</option><option value="n">n</option></select>
+    <input id="loose" name="loose" />
+    <input type="checkbox" id="loose-check" name="looseCheck" />
+    <select id="loose-pick" name="loosePick"><option value="p">p</option><option value="q">q</option></select>
+    <input type="radio" id="loose-r1" name="looseRadio" value="1" checked /><input type="radio" id="loose-r2" name="looseRadio" value="2" />
+    <p><a id="ext" href="https://example.com/helix-link">external link</a> <a id="blank" href="https://example.com/blank-link" target="_blank">new window link</a></p>
+    <div id="dropzone" on:drop="dropped" data-value-zone="z1" style="width: 240px; height: 60px; border: 1px dashed gray">drop files here</div>
+    <div id="dragsource" draggable="true" on:dragstart="drag-out" style="width: 240px; height: 40px; border: 1px solid gray">drag files out of here</div>
+    @if (State.ShowHook)
+    {
+        <div id="hooked" data-hook="counter" data-props="@State.HookProps" data-value-id="h1"><span>server</span></div>
+    }
+    <div id="ignored" data-ignore>server @State.Generation</div>
+    @if (State.LifecycleShown)
+    {
+        <ul id="lc">
+            @foreach (var key in State.LifecycleKeys)
+            {
+                <li id="lc-@key" data-key="@key" data-hook="tracker">@key</li>
+            }
+        </ul>
+        <div id="lc-swap" data-hook="@State.SwapHook">server</div>
+        @if (State.FailingShown)
+        {
+            <div id="lc-fail" data-hook="failing" data-props="@State.Generation"></div>
+        }
+    }
+    @if (State.Mistakes)
+    {
+        <section id="mistakes">
+            <button type="button" id="misspelled" on:click="inenr">misspelled</button>
+            <button type="button" id="bad-cancel" on:click="cancel/nothing">bad cancel</button>
+            <button type="button" id="bad-modifier" on:click.stpo="inner">bad modifier</button>
+            <button type="button" id="bad-event" on:mouseover="inner">bad event</button>
+            <input id="bad-key" on:keydown.entr="enter" on:keydown.ctrl.f12.prevent="enter" />
+            <span id="dup">a</span><span id="dup">b @State.Generation</span>
+            <ul id="dup-keys"><li data-key="k">1</li><li data-key="k">2</li></ul>
+            <div id="no-hook" data-hook="countr"></div>
+            <span id="no-drag" on:dragstart="drag-out">not draggable</span>
+        </section>
+    }
+    @if (State.FindText is { } findText)
+    {
+        <div id="find-text">@findText</div>
+        <span id="find-status">@State.Find.Match/@State.Find.Count</span>
+    }
+    @if (State.EffectsShown)
+    {
+        <section id="effects">
+            <input id="fx-new" /><input id="fx-a" /><input id="fx-b" />
+            @foreach (var id in State.EffectIds)
+            {
+                <input id="@id" />
+            }
+            <div id="fx-log" style="height: 40px; overflow: auto">
+                @foreach (var line in State.EffectLines)
+                {
+                    <div>@line</div>
+                }
+            </div>
+            <div id="fx-far-box" style="height: 40px; overflow: auto"><div style="height: 400px"></div><span id="fx-far">far</span></div>
+            <output id="fx-count">@State.EffectCount</output>
+        </section>
+    }
+    @await Region("fx", () => new EffectRegion { Show = State.EffectRegionShown })
+    <details id="details" open="@State.DetailsOpen" on:toggle="toggled"><summary>more</summary>details</details>
+    <dialog id="modal" data-modal open="@State.ModalOpen" on:close="modal-closed">modal</dialog>
+    <script>
+        helix.hook('counter', {
+            signals: ['level'],
+            mounted(el, ctx) { el.mounts = (el.mounts || 0) + 1; el.firstElementChild.textContent = 'hook ' + ctx.props.n; },
+            updated(el, ctx) { el.firstElementChild.textContent = 'hook ' + ctx.props.n; if (!el.sent) { el.sent = true; ctx.send('hooked', { note: 60 }); } },
+            signal(el, name, value) { el.dataset.lastSignal = name + '=' + value; },
+            unmounted() { window.unmountedHooks = (window.unmountedHooks || 0) + 1; }
+        });
+        // Lifecycle checks: per element id, mounts, unmounts, pings heard through a listener tied to ctx.signal, and the signal.
+        window.lc = { mounts: {}, unmounts: {}, pings: {}, signals: {}, els: {}, other: {} };
+        const bump = (table, id) => table[id] = (table[id] || 0) + 1;
+        helix.hook('tracker', {
+            mounted(el, ctx) {
+                bump(lc.mounts, el.id); lc.signals[el.id] = ctx.signal; lc.els[el.id] = el;
+                if (el.id === 'lc-swap') el.textContent = 'tracker';
+                el.addEventListener('ping', () => bump(lc.pings, el.id), { signal: ctx.signal });
+            },
+            unmounted(el, ctx) { bump(lc.unmounts, el.id); lc.abortedInUnmounted = ctx.signal.aborted; }
+        });
+        helix.hook('other', {
+            mounted(el) { bump(lc.other, 'mounted:' + el.id); },
+            unmounted(el) { bump(lc.other, 'unmounted:' + el.id); }
+        });
+        helix.hook('failing', {
+            async mounted(el, ctx) { lc.failSignal = ctx.signal; await null; throw new Error('Planted hook failure (async mounted)'); },
+            updated() { return Promise.reject(new Error('Planted hook failure (rejected updated)')); },
+            unmounted() { throw new Error('Planted hook failure (unmounted)'); }
+        });
+    </script>
+    <span id="level" data-signal-text="level" data-signal-style="--level:level" data-signal-attr="aria-valuenow:level" data-signal-class="hot:hot">-</span>
+    <button id="cc-export" type="button" on:click="cc-export">Export</button><span id="cc-runs">@State.ExportRuns</span>
+    @await Region("cc", () => new CcResult { Text = State.LatestResult })
+    @await Region("tr", () => new TraceRegion { Text = State.TracePayload })
+    <div id="scroller" style="height: 200px; overflow: auto">
+        <table>
+            @await VirtualList("rows", State.Rows, 20, (int i) => new Row { Index = i }, tag: "tbody")
+        </table>
+    </div>
+</body>
+</html>

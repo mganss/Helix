@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+artifacts/
+scratch/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.binlog
+*.nupkg
+*.snupkg
+TestResults/
+launchSettings.json
+Thumbs.db

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PackageId>Helix.UI</PackageId>
+    <Description>Reflection-free Razor views and a WebView2 desktop host.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Helix.Tests" />
+    <InternalsVisibleTo Include="Helix.WindowTests" />
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <!-- NuGet imports build/<PackageId>.targets, so the file is packed under the package name. -->
+    <None Include="build/Helix.targets" Pack="true" PackagePath="build/Helix.UI.targets;buildTransitive/Helix.UI.targets" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3800.47" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" />
+    <None Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll" Link="WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Pack="true" PackagePath="runtimes/win-x64/native" />
+  </ItemGroup>
+</Project>
+

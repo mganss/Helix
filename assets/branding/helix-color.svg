@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <title>Helix</title>
+  <defs>
+    <linearGradient id="front" gradientUnits="userSpaceOnUse" x1="128" y1="10" x2="128" y2="246">
+      <stop stop-color="#FFB51F"/>
+      <stop offset="0.35" stop-color="#F44779"/>
+      <stop offset="0.68" stop-color="#963CDA"/>
+      <stop offset="1" stop-color="#1675ED"/>
+    </linearGradient>
+    <linearGradient id="reverse" gradientUnits="userSpaceOnUse" x1="128" y1="10" x2="128" y2="246">
+      <stop stop-color="#A66B18"/>
+      <stop offset="0.35" stop-color="#A62B54"/>
+      <stop offset="0.68" stop-color="#632794"/>
+      <stop offset="1" stop-color="#164D9E"/>
+    </linearGradient>
+    <linearGradient id="shade" gradientUnits="userSpaceOnUse" x1="10" y1="0" x2="246" y2="0">
+      <stop stop-opacity="0"/>
+      <stop offset="0.5" stop-opacity="0.3"/>
+      <stop offset="1" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#reverse)" d="M246.00,10.00 C246.00,24.25 10.00,33.75 10.00,48.00 L10.00,94.00 C10.00,79.75 246.00,70.25 246.00,56.00Z"/>
+  <path fill="url(#shade)" d="M246.00,10.00 C246.00,24.25 10.00,33.75 10.00,48.00 L10.00,94.00 C10.00,79.75 246.00,70.25 246.00,56.00Z"/>
+  <path fill="url(#reverse)" d="M246.00,86.00 C246.00,100.25 10.00,109.75 10.00,124.00 L10.00,170.00 C10.00,155.75 246.00,146.25 246.00,132.00Z"/>
+  <path fill="url(#shade)" d="M246.00,86.00 C246.00,100.25 10.00,109.75 10.00,124.00 L10.00,170.00 C10.00,155.75 246.00,146.25 246.00,132.00Z"/>
+  <path fill="url(#reverse)" d="M246.00,162.00 C246.00,176.25 10.00,185.75 10.00,200.00 L10.00,246.00 C10.00,231.75 246.00,222.25 246.00,208.00Z"/>
+  <path fill="url(#shade)" d="M246.00,162.00 C246.00,176.25 10.00,185.75 10.00,200.00 L10.00,246.00 C10.00,231.75 246.00,222.25 246.00,208.00Z"/>
+  <path fill="url(#front)" d="M10.00,48.00 C10.00,62.25 246.00,71.75 246.00,86.00 L246.00,132.00 C246.00,117.75 10.00,108.25 10.00,94.00Z"/>
+  <path fill="url(#front)" d="M10.00,124.00 C10.00,138.25 246.00,147.75 246.00,162.00 L246.00,208.00 C246.00,193.75 10.00,184.25 10.00,170.00Z"/>
+</svg>

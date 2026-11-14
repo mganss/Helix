@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- helix-probe: drives a running Helix app over the Chrome DevTools Protocol (HELIX_DEBUG_PORT). Also a library for tests. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>helix-probe</AssemblyName>
+    <RootNamespace>Helix.Probe</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>helix-probe</ToolCommandName>
+    <PackageId>Helix.Probe</PackageId>
+    <Description>Drives a running Helix app over the DevTools Protocol: eval, wait, click, type, press, screenshot, console.</Description>
+  </PropertyGroup>
+</Project>
