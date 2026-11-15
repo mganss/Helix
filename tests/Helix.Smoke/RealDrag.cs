@@ -23,7 +23,7 @@ internal static class RealDrag
         SetWindowPos(window, -1, 320, 120, 0, 0, 0x1); // Topmost, so the drag lands on it, with room on its left for the source.
         await Task.Delay(300);
         using var zone = JsonDocument.Parse(await app.EvalAsync("(()=>{const r=document.getElementById('dropzone');r.scrollIntoView({block:'center'});const b=r.getBoundingClientRect();return [(b.left+b.width/2)*devicePixelRatio,(b.top+b.height/2)*devicePixelRatio];})()"));
-        var target = ToScreen(window, zone.RootElement[0].GetDouble(), zone.RootElement[1].GetDouble());
+        var (X, Y) = ToScreen(window, zone.RootElement[0].GetDouble(), zone.RootElement[1].GetDouble());
         // Where the page sees the drop, in physical client pixels, to compare with where the cursor was.
         await app.EvalAsync("document.addEventListener('drop', e => window.dropAt = [e.clientX * devicePixelRatio, e.clientY * devicePixelRatio], true)");
         GetWindowRect(window, out var bounds);
@@ -51,19 +51,21 @@ internal static class RealDrag
             Marshal.Release(data);
             DestroyWindow(source);
             OleUninitialize();
-        });
-        dragging.IsBackground = true; // A stuck drag loop must not keep the test alive.
+        })
+        {
+            IsBackground = true // A stuck drag loop must not keep the test alive.
+        };
         if (OperatingSystem.IsWindows()) dragging.SetApartmentState(ApartmentState.STA);
         dragging.Start();
         if (!pressed.Wait(5000)) throw new InvalidOperationException("The drag source did not start.");
         await Task.Delay(200);
         for (var i = 1; i <= 20; i++) // Move to the zone in steps, as a hand would.
         {
-            SetCursorPos(start.X + (target.X - start.X) * i / 20, start.Y + (target.Y - start.Y) * i / 20);
+            SetCursorPos(start.X + (X - start.X) * i / 20, start.Y + (Y - start.Y) * i / 20);
             Mouse(0x0001, 0, 0);
             await Task.Delay(30);
         }
-        for (var i = 0; i < 60; i++) { SetCursorPos(target.X + i % 7 - 3, target.Y + i % 5 - 2); Mouse(0x0001, 0, 0); await Task.Delay(40); } // hover, as a hand does
+        for (var i = 0; i < 60; i++) { SetCursorPos(X + i % 7 - 3, Y + i % 5 - 2); Mouse(0x0001, 0, 0); await Task.Delay(40); } // hover, as a hand does
         Mouse(0x0004); // release: drop
         dragging.Join(5000);
         SetCursorPos(saved.X, saved.Y);

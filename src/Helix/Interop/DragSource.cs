@@ -78,8 +78,7 @@ internal static unsafe class DragSource
     internal static uint Run(nint window, nint data, uint allowed)
     {
         // The shell draws the files' icons under the cursor, as Explorer does, when the window does not give its own image.
-        nint helper = 0;
-        if (CoCreateInstance(Abi.Guids.DragDropHelper, 0, 1, Abi.DragSourceHelper.Iid, out helper) >= 0)
+        if (CoCreateInstance(Abi.Guids.DragDropHelper, 0, 1, Abi.DragSourceHelper.Iid, out var helper) >= 0)
         {
             ((delegate* unmanaged[Stdcall]<nint, nint, Point*, nint, int>)Com.Method(helper, Abi.DragSourceHelper.InitializeFromWindow))(helper, window, null, data);
         }

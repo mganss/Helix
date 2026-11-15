@@ -139,7 +139,12 @@ internal static class MenuBarChecks
             var (menuRect, frame) = SystemMenuAndFrame(systemMenu, hwnd);
             PostMessage(systemMenu, 0x100, 0x1B, 0);
             await Until(() => FindWindow("#32768", null) == 0, "System menu closing");
-            Require(menuRect.Left >= frame.Left && menuRect.Top >= frame.Top,
+            // With menus set to open to the left of the hand (MenuDropAlignment, the right-handed pen setting), Windows lines up
+            // the menu's right edge instead, then flips or clamps it at the screen edge, so only its top says where it was placed.
+            var rightAligned = 0;
+            SystemParametersInfo(0x1B, 0, ref rightAligned, 0); // SPI_GETMENUDROPALIGNMENT
+            if (rightAligned != 0) Console.WriteLine("SKIP: the system menu's left edge (menus open right-aligned on this machine)");
+            Require((rightAligned != 0 || menuRect.Left >= frame.Left) && menuRect.Top >= frame.Top,
                 $"The system menu is at {menuRect.Left},{menuRect.Top}, outside the visible frame at {frame.Left},{frame.Top}.");
 
             await bar.CloseAsync();
@@ -151,10 +156,9 @@ internal static class MenuBarChecks
     private static async Task PageSize(int width, int height)
     {
         var expected = "true";
-        var actual = "";
         for (var i = 0; i < 100; i++)
         {
-            actual = await bar!.ExecuteScriptAsync($"Math.abs(innerWidth - {width}) <= 1 && Math.abs(innerHeight - {height}) <= 1");
+            string? actual = await bar!.ExecuteScriptAsync($"Math.abs(innerWidth - {width}) <= 1 && Math.abs(innerHeight - {height}) <= 1");
             if (actual == expected) return;
             await Task.Delay(50);
         }
@@ -270,6 +274,7 @@ internal static class MenuBarChecks
     [StructLayout(LayoutKind.Sequential)] private struct GuiThreadInfo { internal int Size; internal uint Flags; internal nint Active, Focus, Capture, MenuOwner, MoveSize, Caret; internal Rect CaretRect; }
     [StructLayout(LayoutKind.Sequential)] private struct BitmapHeader { public int Size, Width, Height; public ushort Planes, BitCount; public int Compression, SizeImage, XPels, YPels, Used, Important; }
     [DllImport("user32.dll", EntryPoint = "FindWindowW", CharSet = CharSet.Unicode)] private static extern nint FindWindow(string? className, string? title);
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] private static extern int SystemParametersInfo(uint action, uint param, ref int value, uint flags);
     [DllImport("user32.dll")] private static extern nint GetMenu(nint window);
     [DllImport("user32.dll")] private static extern int GetMenuItemCount(nint menu);
     [DllImport("user32.dll")] private static extern nint GetSubMenu(nint menu, int position);

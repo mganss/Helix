@@ -183,9 +183,9 @@ internal static class DesktopChecks
             var tap = TouchInjection.ToScreen(main, press.X, press.Y, ratio);
             await TouchInjection.GestureAsync(tap, tap);
             await expect("window.touchTypes.join()", "\"touch\"");
-            var box = await Center(window, "scroller");
+            var (X, Y) = await Center(window, "scroller");
             var before = double.Parse(await window.ExecuteScriptAsync("document.getElementById('scroller').scrollTop"), System.Globalization.CultureInfo.InvariantCulture);
-            var points = Enumerable.Range(0, 12).Select(i => TouchInjection.ToScreen(main, box.X, box.Y + 70 - i * 12, ratio)).ToArray();
+            var points = Enumerable.Range(0, 12).Select(i => TouchInjection.ToScreen(main, X, Y + 70 - i * 12, ratio)).ToArray();
             await TouchInjection.GestureAsync(points);
             await Task.Delay(300);
             var after = double.Parse(await window.ExecuteScriptAsync("document.getElementById('scroller').scrollTop"), System.Globalization.CultureInfo.InvariantCulture);

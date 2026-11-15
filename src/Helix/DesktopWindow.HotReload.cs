@@ -69,7 +69,7 @@ public sealed partial class DesktopWindow
 
     // A file below the source folder, read now and never cached, so the page always gets the saved version. Missing files
     // fall back to the embedded copy.
-    private ResourceResponse? SourceAsset(string root, string path)
+    private static ResourceResponse? SourceAsset(string root, string path)
     {
         var folder = root + Path.DirectorySeparatorChar;
         var file = Path.GetFullPath(Path.Combine(folder, path.Replace('/', Path.DirectorySeparatorChar)));

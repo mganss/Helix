@@ -350,7 +350,7 @@ internal sealed unsafe partial class WindowsHost : IDisposable
         Respond(args, response.Content.ToArray(), response.StatusCode, response.ContentType, response.CacheControl);
     }
     /// <summary>Keeps a request open after the event returns; returns the deferral to pass to <see cref="Complete"/>.</summary>
-    internal nint Defer(nint args)
+    internal static nint Defer(nint args)
     {
         Com.AddRef(args);
         return Com.GetPointer(args, Abi.WebResourceRequestedEventArgs.GetDeferral);
@@ -373,9 +373,8 @@ internal sealed unsafe partial class WindowsHost : IDisposable
     {
         var root = Path.TrimEndingDirectorySeparator(assets) + Path.DirectorySeparatorChar;
         var file = Path.GetFullPath(Path.Combine(root, path.Replace('/', Path.DirectorySeparatorChar)));
-        nint stream = 0;
         if (path.Length == 0 || !file.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(file)
-            || SHCreateStreamOnFileEx(file, 0x40, 0x80, 0, 0, out stream) < 0) // STGM_READ | STGM_SHARE_DENY_NONE
+            || SHCreateStreamOnFileEx(file, 0x40, 0x80, 0, 0, out var stream) < 0) // STGM_READ | STGM_SHARE_DENY_NONE
         {
             Respond(args, ResourceResponse.NotFound.Content.ToArray(), 404, ResourceResponse.NotFound.ContentType, "no-cache");
             return;
@@ -550,7 +549,7 @@ internal sealed unsafe partial class WindowsHost : IDisposable
         if (disposed) return;
         disposed = true;
         foreach (var call in scripts) call.Complete(Abort, "");
-        foreach (var entry in subscriptions) Com.RemoveEvent(entry.Instance, entry.RemoveSlot, entry.Token);
+        foreach (var (Instance, RemoveSlot, Token) in subscriptions) Com.RemoveEvent(Instance, RemoveSlot, Token);
         subscriptions.Clear();
         if (dropTarget is not null) { if (IsWindow(window) != 0) RevokeDragDrop(window); dropTarget.Release(); dropTarget = null; }
         CloseController();

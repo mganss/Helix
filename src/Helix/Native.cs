@@ -11,12 +11,14 @@ internal static unsafe class Native
     {
         var host = new WindowsHost(html, script,
             options.AssetDirectory is null ? "" : Path.GetFullPath(options.AssetDirectory), options.ResolveUserDataDirectory(),
-            options.MinimumWidth, options.MinimumHeight, options.ResolveDevTools(), options.IconPath, message, dispatch, state);
-        host.Resizable = options.Resizable;
-        host.SystemFrame = options.SystemFrame;
-        host.DebuggingPort = options.ResolveDebuggingPort();
-        host.StartHidden = !options.ShowOnStart;
-        host.Backdrop = options.Backdrop;
+            options.MinimumWidth, options.MinimumHeight, options.ResolveDevTools(), options.IconPath, message, dispatch, state)
+        {
+            Resizable = options.Resizable,
+            SystemFrame = options.SystemFrame,
+            DebuggingPort = options.ResolveDebuggingPort(),
+            StartHidden = !options.ShowOnStart,
+            Backdrop = options.Backdrop
+        };
         try { host.SetBackground(background ?? options.BackgroundColor); return host.Create(title, options.Width, options.Height, owner); }
         catch { host.Dispose(); throw; }
     }

@@ -1,0 +1,18 @@
+root = true
+
+[*.cs]
+# Win32 and COM calls whose result has no useful failure path (ShowWindow, Release, SetWindowPos, ...) ignore it on purpose.
+dotnet_diagnostic.CA1806.severity = none
+# Lambdas spell out parameter types where they pick an overload, e.g. Bind("volume", (double v) => ...).
+dotnet_diagnostic.IDE0350.severity = none
+# ToArray() and ToList() read more plainly than a collection expression with a spread, [.. items].
+dotnet_diagnostic.IDE0305.severity = none
+
+[tests/**.cs]
+# Test projects are not AOT-published, so classic DllImport and ComImport are fine there.
+dotnet_diagnostic.SYSLIB1054.severity = none
+dotnet_diagnostic.SYSLIB1096.severity = none
+# Checks share one signature and take helpers they may not use; regexes and arrays built once per run need no caching.
+dotnet_diagnostic.IDE0060.severity = none
+dotnet_diagnostic.SYSLIB1045.severity = none
+dotnet_diagnostic.CA1861.severity = none

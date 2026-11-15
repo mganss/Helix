@@ -129,7 +129,7 @@ public sealed partial class DesktopWindow
     {
         if (ResolveResource(path) is not { } pending) return false;
         if (pending.IsCompleted) { Host.Respond(args, Outcome(pending)); return true; }
-        var deferral = Host.Defer(args);
+        var deferral = WindowsHost.Defer(args);
         pending.ContinueWith(completed =>
         {
             try { if (handle != 0) Host.Respond(args, Outcome(completed)); }

@@ -85,10 +85,8 @@ public sealed class HelixScriptException(string message, string? scriptStack) : 
 }
 
 /// <summary>A single STA window. Routes and bindings are direct delegates; there is no runtime type discovery.</summary>
-public sealed partial class DesktopWindow
+public sealed partial class DesktopWindow(WindowOptions options, Func<Task<string>> render)
 {
-    private readonly WindowOptions options;
-    private readonly Func<Task<string>> render;
     // Actions receive the submitted values and, for on: attributes and submits, the event that triggered them.
     private readonly Dictionary<string, Func<JsonElement, JsonElement, CancellationToken, ValueTask<JsonElement>>> actions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Action<JsonElement>> bindings = new(StringComparer.Ordinal);
@@ -125,7 +123,7 @@ public sealed partial class DesktopWindow
     private int uiThread;
     private int revision;
     private Testing.HelixTestSession? headless;
-    private readonly bool debug;
+    private readonly bool debug = options.ResolveDebug();
     private bool hasRun;
     private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public Task Ready => ready.Task;
@@ -138,13 +136,6 @@ public sealed partial class DesktopWindow
     /// once, on the UI thread. Without a subscriber they are written to stderr; in <see cref="WindowOptions.Debug"/> mode the page shows them too.</summary>
     public event Action<HelixDiagnostic>? Diagnostic;
     public CancellationToken Closed => lifetime.Token;
-
-    public DesktopWindow(WindowOptions options, Func<Task<string>> render)
-    {
-        this.options = options;
-        this.render = render;
-        debug = options.ResolveDebug();
-    }
 
     /// <summary>Registers an action that receives form data and returns a reply. Afterwards the page renders, as <paramref name="refresh"/> sets.
     /// <paramref name="concurrency"/> sets what an invocation does while an earlier one runs; an ignored one replies <c>null</c>.</summary>

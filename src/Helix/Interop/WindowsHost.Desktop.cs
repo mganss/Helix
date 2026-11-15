@@ -200,8 +200,15 @@ internal sealed unsafe partial class WindowsHost
     }
     private NotifyIconData TrayData(uint flags)
     {
-        var data = new NotifyIconData { Size = (uint)sizeof(NotifyIconData), Window = window, Id = 1, Flags = flags, CallbackMessage = TrayMessage };
-        data.Icon = trayIcon != 0 ? trayIcon : smallIcon != 0 ? smallIcon : LoadIcon(0, 32512);
+        var data = new NotifyIconData
+        {
+            Size = (uint)sizeof(NotifyIconData),
+            Window = window,
+            Id = 1,
+            Flags = flags,
+            CallbackMessage = TrayMessage,
+            Icon = trayIcon != 0 ? trayIcon : smallIcon != 0 ? smallIcon : LoadIcon(0, 32512)
+        };
         Copy(trayTooltip, data.Tip, 128);
         return data;
     }

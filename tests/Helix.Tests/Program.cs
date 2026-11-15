@@ -39,7 +39,7 @@ Check(reported.Count == 1 && reported[0] is HelixScriptException { ScriptStack: 
 Check(new WindowOptions { AppId = "a:b/c" }.ResolveUserDataDirectory().EndsWith(Path.Combine("a_b_c", "WebView2"), StringComparison.Ordinal), "AppId must be made a valid folder name.");
 Check(new WindowOptions { Title = "x:y" }.ResolveUserDataDirectory() == new WindowOptions().ResolveUserDataDirectory(), "The profile folder must not depend on the title.");
 Check(new WindowOptions { AppId = "p", RemoteDebuggingPort = 9333 }.ResolveUserDataDirectory().EndsWith(Path.Combine("p", "WebView2-Debug"), StringComparison.Ordinal)
-    && new WindowOptions { AppId = "p", RemoteDebuggingPort = 9333, UserDataDirectory = "x" }.ResolveUserDataDirectory().EndsWith("x", StringComparison.Ordinal),
+    && new WindowOptions { AppId = "p", RemoteDebuggingPort = 9333, UserDataDirectory = "x" }.ResolveUserDataDirectory().EndsWith('x'),
     "A debugging port uses its own profile unless one is set explicitly.");
 // Declarative events: data-value-* values and event details reach typed handlers; form submits use the same handlers.
 HelixEvent? clicked = null, submitted = null;
@@ -455,8 +455,11 @@ Check(missing is WebView2RuntimeNotFoundException, "A missing runtime must throw
 var theme = SystemTheme.Current;
 Check(theme.AccentColor.Length == 7 && theme.AccentColor[0] == '#' && theme.Name is "dark" or "light", "The system theme must read as a color and a name.");
 Check(new WindowOptions { AppId = "a:b" }.ResolveUserDataDirectory().Contains("a_b"), "AppId resolution must be shared and sanitized.");
-var before = new DesktopWindow(new WindowOptions { Title = "start" }, () => Task.FromResult(""));
-before.Title = "changed"; before.Topmost = true; // Before Run: kept and applied once the window exists.
+var before = new DesktopWindow(new WindowOptions { Title = "start" }, () => Task.FromResult(""))
+{
+    Title = "changed",
+    Topmost = true // Before Run: kept and applied once the window exists.
+};
 Check(before.Title == "changed" && before.Topmost && before.State == WindowState.Normal && !before.IsVisible, "Window properties must be usable before Run.");
 try { new DesktopWindow(new WindowOptions(), () => Task.FromResult("")).Open(before); throw new Exception("Open accepted an owner that is not running."); }
 catch (InvalidOperationException) { checks++; }
@@ -503,7 +506,7 @@ var directory = IconDirectory((32, 32), (16, 8), (16, 32), (256, 32), (48, 32));
 int ChosenImage(byte[] ico, int size) => ShellNative.IconImage(ico, size).Offset - (6 + 16 * 5);
 Check(ChosenImage(directory, 16) == 2 && ChosenImage(directory, 20) == 0 && ChosenImage(directory, 40) == 4 && ChosenImage(directory, 64) == 3
     && ChosenImage(directory, 300) == 3, "A tray icon must use the nearest image at or above the small-icon size.");
-foreach (var bad in new[] { Array.Empty<byte>(), new byte[] { 0, 0, 2, 0, 1, 0 }, IconDirectory((16, 32))[..10], IconDirectory((16, 32))[..^1] })
+foreach (var bad in new[] { [], [0, 0, 2, 0, 1, 0], IconDirectory((16, 32))[..10], IconDirectory((16, 32))[..^1] })
 {
     try { ShellNative.IconImage(bad, 16); throw new Exception("Data that is not an .ico file was accepted."); }
     catch (ArgumentException) { checks++; }

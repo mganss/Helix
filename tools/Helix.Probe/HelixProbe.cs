@@ -87,7 +87,7 @@ public sealed partial class HelixProbe : IAsyncDisposable
     public async Task WaitForAsync(string expression, string expected, TimeSpan? timeout = null)
     {
         var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(10));
-        var actual = "";
+        string actual;
         while (true)
         {
             try { if ((actual = await EvalAsync(expression)) == expected) return; }

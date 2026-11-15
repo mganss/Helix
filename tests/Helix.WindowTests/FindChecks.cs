@@ -25,7 +25,7 @@ internal static class FindChecks
             var before = BrowserWindows();
             Require(await window.FindAsync("helixfind") == 4, "FindAsync did not return 4 matches.");
             await Expect("find", new(1, 4));
-            for (var i = 0; i < 50 && BrowserWindows().Except(before).Count() == 0; i++) await Task.Delay(100);
+            for (var i = 0; i < 50 && !BrowserWindows().Except(before).Any(); i++) await Task.Delay(100);
             Require(BrowserWindows().Except(before).Any(), "The find bar did not open.");
             window.FindNext(); await Expect("next", new(2, 4));
             window.FindNext(); window.FindNext(); await Expect("next twice", new(4, 4));

@@ -18,7 +18,7 @@ internal static class RealDragOut
         SetWindowPos(window, -1, 360, 120, 0, 0, 0x1); // Topmost, with room on its left for the drop target.
         await Task.Delay(300);
         using var source = JsonDocument.Parse(await app.EvalAsync("(()=>{const r=document.getElementById('dragsource');r.scrollIntoView({block:'center'});const b=r.getBoundingClientRect();return [(b.left+b.width/2)*devicePixelRatio,(b.top+b.height/2)*devicePixelRatio];})()"));
-        var start = ToScreen(window, source.RootElement[0].GetDouble(), source.RootElement[1].GetDouble());
+        var (X, Y) = ToScreen(window, source.RootElement[0].GetDouble(), source.RootElement[1].GetDouble());
         GetWindowRect(window, out var bounds);
         var target = (X: bounds.Left - 160, Y: bounds.Top + 200);
 
@@ -36,8 +36,10 @@ internal static class RealDragOut
             RevokeDragDrop(hwnd);
             DestroyWindow(hwnd);
             OleUninitialize();
-        });
-        receiving.IsBackground = true;
+        })
+        {
+            IsBackground = true
+        };
         if (OperatingSystem.IsWindows()) receiving.SetApartmentState(ApartmentState.STA);
         receiving.Start();
         if (!ready.Wait(5000)) throw new InvalidOperationException("The drop target did not start.");
@@ -45,13 +47,13 @@ internal static class RealDragOut
         GetCursorPos(out var saved);
         try
         {
-            SetCursorPos(start.X, start.Y);
+            SetCursorPos(X, Y);
             await Task.Delay(200);
             Mouse(0x0002); // left button down on the draggable element
             await Task.Delay(100);
-            for (var i = 1; i <= 6; i++) { SetCursorPos(start.X - i * 3, start.Y); Mouse(0x0001); await Task.Delay(30); } // past the drag threshold: dragstart
+            for (var i = 1; i <= 6; i++) { SetCursorPos(X - i * 3, Y); Mouse(0x0001); await Task.Delay(30); } // past the drag threshold: dragstart
             await Task.Delay(300); // the page's message reaches the handler, which starts OLE's drag loop
-            var from = (X: start.X - 18, Y: start.Y);
+            var from = (X: X - 18, Y);
             for (var i = 1; i <= 20; i++)
             {
                 SetCursorPos(from.X + (target.X - from.X) * i / 20, from.Y + (target.Y - from.Y) * i / 20);

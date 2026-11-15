@@ -18,7 +18,7 @@ internal static class TraceChecks
 
     internal static async Task Run(DesktopWindow window, Func<string, Task> script, Func<string, string, Task> expect, Func<string, string, Task> waitFor)
     {
-        void Add(HelixTraceEntry entry) => entries.Enqueue(entry);
+        static void Add(HelixTraceEntry entry) => entries.Enqueue(entry);
         window.Trace += Add;
 
         var (slow, slowRender) = await Traced(script, "helix.invoke('tr-slow')", "tr-slow");

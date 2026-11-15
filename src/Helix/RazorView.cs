@@ -6,7 +6,7 @@ namespace Helix;
 /// <summary>A statically constructed, SDK-compiled Razor view. No view discovery or service injection.</summary>
 public abstract class RazorView
 {
-    private StringBuilder output = new();
+    private readonly StringBuilder output = new();
     private string body = "";
     private int attributeCount;
     private string attributeSuffix = "";
@@ -77,7 +77,8 @@ public abstract class RazorView
             throw new ArgumentException("Use a lowercase element name such as div, section or tbody.", nameof(tag));
     }
 
-    // The regular Razor compiler calls these for dynamic HTML attributes.
+    // The regular Razor compiler calls these for dynamic HTML attributes. It passes the source offsets, which are unused here.
+#pragma warning disable IDE0060
     public void BeginWriteAttribute(string name, string prefix, int prefixOffset, string suffix, int suffixOffset, int count)
     {
         attributeCount = count;
@@ -100,6 +101,7 @@ public abstract class RazorView
         if (literal) output.Append(value);
         else Write(value);
     }
+#pragma warning restore IDE0060
     public void EndWriteAttribute() { if (attributeStarted) output.Append(attributeSuffix); }
 
     public static string Encode(string value) => value.Replace("&", "&amp;", StringComparison.Ordinal)

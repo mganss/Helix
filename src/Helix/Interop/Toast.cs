@@ -96,7 +96,7 @@ internal static unsafe class ToastNative
             if (notification.Tag is { } tag)
             {
                 using (var text = new HString(tag)) Check(Com.SetPointer(toast2, Abi.ToastNotification2.put_Tag, text.Handle));
-                using (var group = new HString(ToastXml.Group)) Check(Com.SetPointer(toast2, Abi.ToastNotification2.put_Group, group.Handle));
+                using var group = new HString(ToastXml.Group); Check(Com.SetPointer(toast2, Abi.ToastNotification2.put_Group, group.Handle));
             }
             if (notification.SuppressPopup) Check(Com.SetInt(toast2, Abi.ToastNotification2.put_SuppressPopup, 1));
             if (notification.ExpiresAfter is { } after)
