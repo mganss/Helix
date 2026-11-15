@@ -1,0 +1,116 @@
+@functions {
+    public AppState State { get; init; } = new();
+
+    static string Describe(HelixEvent? e) => e is null ? "—" :
+        string.Join(" + ", new[] { e.Ctrl ? "Ctrl" : null, e.Shift ? "Shift" : null, e.Alt ? "Alt" : null, e.Meta ? "Win" : null }.Where(m => m is not null)) is { Length: > 0 } mods ? mods : "none";
+}
+<div class="cards">
+    <section class="card wide" data-info="bind">
+        <header><h2>Two-way binding</h2><code>Bind</code></header>
+        <div class="split">
+            <div class="fields">
+                <label for="name">Name</label>
+                <input id="name" name="name" value="@State.Name" autocomplete="off" maxlength="60" data-info="bind-text" />
+                <div class="field-row">
+                    <div>
+                        <label for="plan">Plan</label>
+                        <select id="plan" name="plan" data-info="bind-select">
+                            <option value="solo" selected="@(State.Plan == "solo")">Solo · free</option>
+                            <option value="team" selected="@(State.Plan == "team")">Team · $8 a seat</option>
+                            <option value="enterprise" selected="@(State.Plan == "enterprise")">Enterprise · $21 a seat</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="seats">Seats</label>
+                        <input id="seats" name="seats" type="number" min="1" max="500" value="@State.Seats" data-info="bind-int" />
+                    </div>
+                </div>
+                <fieldset class="segmented" data-info="bind-radio">
+                    <legend>Avatar size</legend>
+                    @foreach (var (value, text) in new[] { ("s", "Small"), ("m", "Medium"), ("l", "Large") })
+                    {
+                        <label><input type="radio" name="size" value="@value" checked="@(State.Size == value)" /><span>@text</span></label>
+                    }
+                </fieldset>
+                <label class="switch" data-info="bind-bool"><input type="checkbox" id="pro" name="pro" checked="@State.Pro" /><span class="track"></span>Pro add-ons (+50%)</label>
+                <label for="tags">Tags <span class="hint">Ctrl+click for several</span></label>
+                <select id="tags" name="tags" multiple size="4" data-info="bind-multi">
+                    @foreach (var tag in new[] { "razor", "native", "aot", "webview2", "desktop" })
+                    {
+                        <option value="@tag" selected="@State.Tags.Contains(tag)">@tag</option>
+                    }
+                </select>
+            </div>
+            <div class="preview size-@State.Size" data-info="resources">
+                <img src="/avatar/@(Uri.EscapeDataString(State.Name.Length == 0 ? "?" : State.Name)).svg" alt="" width="96" height="96" />
+                <strong>@(State.Name.Length == 0 ? "Nobody yet" : State.Name)</strong>
+                <span class="badge">@(State.Pro ? "PRO · " : "")@State.Plan</span>
+                <div class="chips">@foreach (var tag in State.Tags) { <span class="chip">@tag</span> }</div>
+                <div class="price"><span>@State.Seats seat@(State.Seats == 1 ? "" : "s")</span><b>$@State.Price.ToString("0.00")</b><span>/ month</span></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card" data-info="signal-slider">
+        <header><h2>Slider without renders</h2><code>Refresh.None</code></header>
+        <label for="volume">Volume <output data-signal-text="volume">@State.Volume</output></label>
+        <input id="volume" name="volume" type="range" min="0" max="100" step="1" value="@State.Volume" on:change="volumeCommitted" data-info="signal-slider" />
+        <div class="level-bar" data-signal-style="--level:volumeLevel" aria-hidden="true"><span></span></div>
+        <p class="muted">Dragging updates C# and a signal on every step; releasing logs one <code>change</code>.</p>
+    </section>
+
+    <section class="card" data-info="bind-change">
+        <header><h2>Validate on commit</h2><code>BindingUpdate.Change</code></header>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" value="@State.Email" placeholder="ada@example.com" autocomplete="off" data-info="bind-change" class="@(State.EmailError is null ? null : "invalid")" aria-invalid="@(State.EmailError is null ? null : "true")" />
+        @if (State.EmailError is not null)
+        {
+            <p class="error">@State.EmailError</p>
+        }
+        else if (State.Email.Length > 0)
+        {
+            <p class="ok">✓ @State.Email looks good</p>
+        }
+        else
+        {
+            <p class="muted">Checked when you press Enter or leave the field, not on every keystroke.</p>
+        }
+    </section>
+
+    <section class="card" data-info="events">
+        <header><h2>Mouse events</h2><code>on:click</code></header>
+        <div class="pad" tabindex="0" on:click="pad" on:dblclick="pad" on:auxclick="pad" on:contextmenu="pad" data-value-zone="pad" data-info="events">
+            Click, double-click, middle-click or right-click here, with or without Ctrl, Shift or Alt
+        </div>
+        <dl class="facts">
+            <dt>Type</dt><dd>@(State.PadEvent?.Type ?? "—")</dd>
+            <dt>Button</dt><dd>@(State.PadEvent is null ? "—" : State.PadEvent.Button.ToString())</dd>
+            <dt>Position</dt><dd>@(State.PadEvent is null ? "—" : $"{State.PadEvent.ClientX:0}, {State.PadEvent.ClientY:0}")</dd>
+            <dt>Modifiers</dt><dd>@Describe(State.PadEvent)</dd>
+        </dl>
+    </section>
+
+    <section class="card" data-info="keys">
+        <header><h2>Keyboard events</h2><code>on:keydown</code></header>
+        <label for="keys">Press any key</label>
+        <input id="keys" name="keys" value="@State.KeysText" autocomplete="off" placeholder="Type here…" on:keydown="key" data-info="keys" />
+        <dl class="facts">
+            <dt>Key</dt><dd>@(State.KeyEvent?.Key ?? "—")</dd>
+            <dt>Code</dt><dd>@(State.KeyEvent?.Code ?? "—")</dd>
+            <dt>Modifiers</dt><dd>@Describe(State.KeyEvent)</dd>
+        </dl>
+        <label for="note">Quick note <span class="hint">Ctrl+Enter adds it</span></label>
+        <textarea id="note" name="note" rows="2" placeholder="Write something, then press Ctrl+Enter" on:keydown.ctrl.enter.prevent="addNote" data-info="key-modifiers">@State.Note</textarea>
+        @if (State.Notes.Count > 0)
+        {
+            <ul class="notes">@foreach (var note in State.Notes) { <li>@note</li> }</ul>
+        }
+    </section>
+
+    <section class="card" data-info="debounce">
+        <header><h2>Debounce and throttle</h2><code>.debounce .throttle</code></header>
+        <label for="burst">Type quickly</label>
+        <input id="burst" name="burst" value="@State.BurstText" autocomplete="off" placeholder="Type a burst of letters" on:input="inputRaw" on:input.throttle.500="inputThrottled" on:input.debounce.400="inputDebounced" data-info="debounce" />
+        @await Region("counters", () => new Counters { State = State })
+    </section>
+</div>

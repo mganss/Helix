@@ -1,0 +1,8 @@
+@functions {
+    public AppState State { get; init; } = new();
+}
+<div class="stamp" data-info="region">
+    <span class="info-eyebrow">Region “stamp”</span>
+    <b>@State.RegionStamp.ToString("HH:mm:ss.fff")</b>
+    <span>rendered @State.RegionRenders time@(State.RegionRenders == 1 ? "" : "s")</span>
+</div>

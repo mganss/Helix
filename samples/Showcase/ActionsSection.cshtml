@@ -1,0 +1,52 @@
+@functions {
+    public AppState State { get; init; } = new();
+}
+<div class="cards">
+    <section class="card" data-info="async-action">
+        <header><h2>Async work with Stop</h2><code>CancellationToken</code></header>
+        @await Region("job", () => new JobView { State = State })
+    </section>
+
+    <section class="card" data-info="ignore-running">
+        <header><h2>Ignore repeated clicks</h2><code>IgnoreWhileRunning</code></header>
+        <p class="muted">Saving takes 1.5 seconds. Click the button as often as you like while it runs.</p>
+        <div class="row">
+            <button type="button" id="save" on:click="save" data-info="ignore-running" class="@(State.Saving ? "busy" : null)">@(State.Saving ? "Saving…" : "Save draft")</button>
+            <span class="stat"><b>@State.Saves</b> saved</span>
+        </div>
+    </section>
+
+    <section class="card wide" data-info="latest">
+        <header><h2>Search where only the newest result counts</h2><code>OnLatest</code></header>
+        <label for="query">Search 100,000 file names <span class="hint">each search takes 50–600 ms at random</span></label>
+        <input id="query" name="query" type="search" autocomplete="off" placeholder="Try “harbor” or “prism-lumen”" value="@State.QueryText" on:input="search" data-info="latest" />
+        <div class="search-stats"><span><b>@State.SearchesStarted</b> started</span><span><b>@State.SearchesApplied</b> applied</span><span>@State.Results.Count shown</span></div>
+        <ul class="results">
+            @foreach (var result in State.Results)
+            {
+                <li data-key="@result">@result</li>
+            }
+        </ul>
+    </section>
+
+    <section class="card" data-info="after-render">
+        <header><h2>Focus and scroll after a render</h2><code>AfterRender</code></header>
+        <ol class="chat" id="chat-list">
+            @for (var i = 0; i < State.Chat.Count; i++)
+            {
+                <li id="chat-@i" data-key="@i">@State.Chat[i]</li>
+            }
+        </ol>
+        <form action="send" class="row">
+            <input id="message" name="message" autocomplete="off" placeholder="Type a message and press Enter" data-info="after-render" />
+            <button type="submit" data-info="after-render">Send</button>
+        </form>
+        <button type="button" class="ghost small" on:click="chatTop" data-info="scroll-into-view">Scroll to the first message</button>
+    </section>
+
+    <section class="card" data-info="errors">
+        <header><h2>When a handler fails</h2><code>UnhandledException</code></header>
+        <p class="muted">Exceptions from handlers and renders reach <code>UnhandledException</code>, which this app writes to the activity log. Debug mode (<code>HELIX_DEBUG=1</code>) also shows them over the page.</p>
+        <button type="button" class="danger" on:click="fail" data-info="errors">Throw an exception</button>
+    </section>
+</div>

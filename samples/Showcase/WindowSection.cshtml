@@ -1,0 +1,52 @@
+@functions {
+    public AppState State { get; init; } = new();
+}
+@{
+    var theme = SystemTheme.Current;
+}
+<div class="cards">
+    <section class="card" data-info="window-props">
+        <header><h2>This window</h2><code>DesktopWindow</code></header>
+        <label for="window-title">Title <span class="hint">shown in the taskbar and Alt+Tab</span></label>
+        <input id="window-title" name="windowTitle" value="@State.WindowTitle" autocomplete="off" maxlength="80" data-info="window-title" />
+        <label for="zoom">Zoom <output>@((State.Zoom * 100).ToString("0"))%</output></label>
+        <input id="zoom" name="zoom" type="range" min="0.5" max="1.5" step="0.05" value="@State.Zoom.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-info="zoom" />
+        <label class="switch" data-info="topmost"><input type="checkbox" name="topmost" checked="@State.Topmost" /><span class="track"></span>Always on top</label>
+        <dl class="facts"><dt>Bounds</dt><dd data-signal-text="bounds">—</dd></dl>
+    </section>
+
+    <section class="card" data-info="window-ops">
+        <header><h2>Position and state</h2><code>SetBounds</code></header>
+        <div class="button-grid">
+            <button type="button" class="secondary" on:click="windowOp" data-value-op="center" data-info="window-ops">Center</button>
+            <button type="button" class="secondary" on:click="windowOp" data-value-op="size" data-info="window-ops">1280 × 820</button>
+            <button type="button" class="secondary" on:click="windowOp" data-value-op="maximize" data-info="window-ops">Maximize</button>
+            <button type="button" class="secondary" on:click="windowOp" data-value-op="minimize" data-info="minimize">Minimize for 2 s</button>
+            <button type="button" class="secondary" on:click="windowOp" data-value-op="hide" data-info="hide">Hide for 2 s</button>
+            <button type="button" class="secondary" on:click="windowOp" data-value-op="flash" data-info="flash">Flash in 3 s</button>
+        </div>
+        <p class="muted">The title bar is the page’s own: drag it, double-click it, snap with Win+Arrow or open the system menu with Alt+Space.</p>
+    </section>
+
+    <section class="card wide" data-info="more-windows">
+        <header><h2>More windows</h2><code>Open · ShowDialogAsync</code></header>
+        <div class="window-tiles">
+            <button type="button" class="tile" on:click="openWindow" data-value-kind="toplevel" data-info="window-toplevel"><i class="icon" aria-hidden="true">&#xE8A7;</i><b>Top-level</b><span>Own taskbar button</span></button>
+            <button type="button" class="tile" on:click="openWindow" data-value-kind="owned" data-info="window-owned"><i class="icon" aria-hidden="true">&#xE8A9;</i><b>Owned</b><span>Stays above this one</span></button>
+            <button type="button" class="tile" on:click="openWindow" data-value-kind="dialog" data-info="window-dialog"><i class="icon" aria-hidden="true">&#xE8BD;</i><b>Modal dialog</b><span>Disables this window</span></button>
+            <button type="button" class="tile" on:click="openWindow" data-value-kind="menu" data-info="window-menu"><i class="icon" aria-hidden="true">&#xE700;</i><b>Native menu bar</b><span>Windows-drawn frame</span></button>
+            <button type="button" class="tile" on:click="openWindow" data-value-kind="mica" data-info="window-mica"><i class="icon" aria-hidden="true">&#xE790;</i><b>Mica backdrop</b><span>Windows 11 material</span></button>
+        </div>
+        <p class="muted"><b>@State.OpenWindows</b> other window@(State.OpenWindows == 1 ? "" : "s") open@(State.DialogResult is null ? "" : $" · the dialog returned “{State.DialogResult}”")</p>
+    </section>
+
+    <section class="card" data-info="theme">
+        <header><h2>Theme</h2><code>SystemTheme</code></header>
+        <dl class="facts">
+            <dt>Mode</dt><dd>@theme.Name</dd>
+            <dt>Accent</dt><dd><span class="swatch large" aria-hidden="true"></span>@theme.AccentColor</dd>
+            <dt>High contrast</dt><dd>@(theme.HighContrast ? "on" : "off")</dd>
+        </dl>
+        <p class="muted">Switch Windows between light and dark mode, or change the accent colour: the page follows at once.</p>
+    </section>
+</div>

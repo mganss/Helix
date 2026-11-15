@@ -1,0 +1,12 @@
+@functions {
+    public FileRow Row { get; init; } = new(0, "", "", 0, default);
+
+    static string Size(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1024 * 1024 => $"{bytes / 1024.0:0.0} KB",
+        < 1024L * 1024 * 1024 => $"{bytes / 1024.0 / 1024:0.0} MB",
+        _ => $"{bytes / 1024.0 / 1024 / 1024:0.00} GB",
+    };
+}
+<tr data-key="@Row.Id"><td class="num">@Row.Id.ToString("N0")</td><td>@Row.Name</td><td><span class="kind kind-@Row.Kind.ToLowerInvariant()">@Row.Kind</span></td><td class="num">@Size(Row.Size)</td><td>@Row.Modified.ToString("yyyy-MM-dd HH:mm")</td></tr>

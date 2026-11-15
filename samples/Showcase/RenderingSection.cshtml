@@ -1,0 +1,94 @@
+@functions {
+    public AppState State { get; init; } = new();
+}
+<div class="cards">
+    <section class="card" data-info="regions">
+        <header><h2>Partial renders</h2><code>Region</code></header>
+        <dl class="facts">
+            <dt>Page renders</dt><dd>@State.PageRenders</dd>
+            <dt>Page rendered at</dt><dd>@State.PageStamp.ToString("HH:mm:ss.fff")</dd>
+        </dl>
+        @await Region("stamp", () => new StampView { State = State })
+        <div class="row">
+            <button type="button" class="secondary" on:click="stampPage" data-info="render-page">Render the page</button>
+            <button type="button" on:click="stampRegion" data-info="region">Render only the box</button>
+        </div>
+    </section>
+
+    <section class="card" data-info="signals">
+        <header><h2>Live values</h2><code>Signal</code></header>
+        <div class="gauge" data-signal-class="hot:cpuHot" data-signal-attr="aria-valuenow:cpuPercent" role="meter" aria-label="Simulated load" aria-valuemin="0" aria-valuemax="100" data-info="signals">
+            <div class="gauge-bar" data-signal-style="--level:cpu"><span></span></div>
+            <b data-signal-text="cpuText">0%</b>
+        </div>
+        <dl class="facts">
+            <dt>Clock</dt><dd data-signal-text="clock">—</dd>
+            <dt>Window</dt><dd data-signal-text="bounds">—</dd>
+        </dl>
+        <label class="switch" data-info="signals"><input type="checkbox" name="live" checked="@State.Live" /><span class="track"></span>Stream simulated load (20 values a second)</label>
+    </section>
+
+    <section class="card wide" data-info="virtual-list">
+        <header><h2>100,000 rows</h2><code>VirtualList</code></header>
+        <div class="row">
+            <input id="filter" name="filter" type="search" autocomplete="off" placeholder="Filter by name or kind" value="@State.Filter" data-info="virtual-list" />
+            <span class="stat"><b>@State.FilteredRows.Count.ToString("N0")</b> rows</span>
+        </div>
+        <div class="table-scroll" id="rows-scroll" data-info="virtual-list">
+            <table class="grid">
+                <thead><tr><th class="num">#</th><th>Name</th><th>Kind</th><th class="num">Size</th><th>Modified</th></tr></thead>
+                @await VirtualList("rows", State.FilteredRows, 30, (FileRow row) => new RowView { Row = row }, tag: "tbody")
+            </table>
+        </div>
+    </section>
+
+    <section class="card" data-info="reconciler">
+        <header><h2>Keeps what you typed</h2><code>data-key</code></header>
+        <p class="muted">Type in a field, then shuffle. Each field moves with its row and keeps its text and focus.</p>
+        <ul class="keyed">
+            @foreach (var planet in State.Planets)
+            {
+                <li data-key="@planet"><span>@planet</span><input id="planet-@planet" autocomplete="off" placeholder="Note about @planet" data-info="reconciler" /></li>
+            }
+        </ul>
+        <button type="button" class="secondary" on:click="shuffle" data-info="reconciler">Shuffle</button>
+    </section>
+
+    <section class="card" data-info="native-state">
+        <header><h2>Details, dialogs and popovers</h2><code>&lt;dialog data-modal&gt;</code></header>
+        <details on:toggle="detailsToggled" data-info="details">
+            <summary>What survives a render?</summary>
+            <p class="muted">Open and closed state that the user gave <code>&lt;details&gt;</code> and <code>&lt;dialog&gt;</code>, popovers, focus, selection, scroll positions and typed text.</p>
+        </details>
+        <div class="row">
+            <button type="button" on:click="openDialog" data-info="dialog">Open a modal dialog</button>
+            <button type="button" class="secondary" popovertarget="tips" data-info="popover">Show a popover</button>
+        </div>
+        @if (State.DialogAnswer.Length > 0)
+        {
+            <p class="ok">The dialog said: @State.DialogAnswer</p>
+        }
+        <div id="tips" popover class="popover" data-info="popover">
+            <strong>A popover</strong>
+            <p>No script needed. Press Escape or click outside to close it.</p>
+        </div>
+        <dialog id="dialog" data-modal open="@State.DialogOpen" on:close="dialogClosed" class="modal" data-info="dialog">
+            <h2>A modal dialog</h2>
+            <p>It opens with <code>showModal()</code>: a backdrop, focus kept inside, and Escape to close.</p>
+            <div class="row end">
+                <button type="button" class="secondary" on:click="answerDialog" data-value-answer="Not now">Not now</button>
+                <button type="button" on:click="answerDialog" data-value-answer="Sounds good">Sounds good</button>
+            </div>
+        </dialog>
+    </section>
+
+    <section class="card" data-info="diagnostics">
+        <header><h2>Wiring mistakes</h2><code>Diagnostic</code></header>
+        <p class="muted">Show a button that names an action nobody registered. Helix reports it as soon as the page shows it, before anyone clicks.</p>
+        <label class="switch" data-info="diagnostics"><input type="checkbox" name="broken" checked="@State.ShowBroken" /><span class="track"></span>Render a miswired button</label>
+        @if (State.ShowBroken)
+        {
+            <button type="button" class="danger" on:click="nonExistentAction" data-info="diagnostics">I call “nonExistentAction”</button>
+        }
+    </section>
+</div>

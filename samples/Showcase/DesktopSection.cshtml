@@ -1,0 +1,104 @@
+@functions {
+    public AppState State { get; init; } = new();
+}
+<div class="cards">
+    <section class="card" data-info="dialogs">
+        <header><h2>File dialogs and message boxes</h2><code>OpenFileAsync</code></header>
+        <div class="button-grid">
+            <button type="button" class="secondary" on:click="dialog" data-value-kind="open" data-info="dialog-open">Open a file…</button>
+            <button type="button" class="secondary" on:click="dialog" data-value-kind="openMany" data-info="dialog-open-many">Open files…</button>
+            <button type="button" class="secondary" on:click="dialog" data-value-kind="save" data-info="dialog-save">Save as…</button>
+            <button type="button" class="secondary" on:click="dialog" data-value-kind="folder" data-info="dialog-folder">Pick a folder…</button>
+            <button type="button" class="secondary" on:click="dialog" data-value-kind="message" data-info="message-box">Ask a question</button>
+            <button type="button" class="secondary" on:click="dialog" data-value-kind="warning" data-info="message-box">Show a warning</button>
+        </div>
+        @if (State.LastPath is not null)
+        {
+            <p class="path" title="@State.LastPath">@State.LastPath</p>
+            <div class="row">
+                <button type="button" class="ghost small" on:click="showInFolder" data-info="show-in-folder">Show in Explorer</button>
+            </div>
+        }
+    </section>
+
+    <section class="card" data-info="context-menu">
+        <header><h2>Context menus</h2><code>ShowMenuAsync</code></header>
+        <div class="file-card" tabindex="0" on:contextmenu="contextMenu" data-info="context-menu">
+            <i class="icon" aria-hidden="true">&#xE8A5;</i>
+            <div><b>Quarterly report.md</b><span>@(State.Pinned ? "Pinned · " : "")Right-click me</span></div>
+            <button type="button" class="ghost icon-button" on:click.stop="contextMenu" aria-label="More options" data-info="context-menu">&#xE712;</button>
+        </div>
+        <p class="muted">Native Win32 menus with shortcuts, check marks, a disabled entry and a submenu, drawn dark in dark mode.</p>
+    </section>
+
+    <section class="card" data-info="tray">
+        <header><h2>Tray icon</h2><code>AddTrayIcon</code></header>
+        <div class="row wrap">
+            @if (State.HasTray)
+            {
+                <button type="button" class="secondary" on:click="tray" data-value-op="balloon" data-info="tray-balloon">Show a balloon</button>
+                <button type="button" class="ghost" on:click="tray" data-value-op="remove" data-info="tray">Remove</button>
+            }
+            else
+            {
+                <button type="button" on:click="tray" data-value-op="add" data-info="tray">Add a tray icon</button>
+            }
+        </div>
+        <p class="muted">@(State.HasTray ? "Click the icon in the notification area, or right-click it for its menu." : "The icon uses the window’s icon unless you pass .ico bytes.")</p>
+    </section>
+
+    <section class="card" data-info="hotkey">
+        <header><h2>Global hotkey</h2><code>AddHotKey</code></header>
+        <div class="row">
+            @if (State.HasHotKey)
+            {
+                <span class="keys"><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>H</kbd> is registered</span>
+                <button type="button" class="ghost" on:click="hotkey" data-info="hotkey">Unregister</button>
+            }
+            else
+            {
+                <button type="button" on:click="hotkey" data-info="hotkey">Register Ctrl+Alt+H</button>
+            }
+        </div>
+        <p class="muted">Minimize this window or switch to another app, then press the keys: the window comes back.</p>
+    </section>
+
+    <section class="card" data-info="taskbar">
+        <header><h2>Taskbar button</h2><code>SetProgress · SetBadge</code></header>
+        <span class="label">Progress</span>
+        <div class="row wrap">
+            <button type="button" class="secondary small" on:click="progress" data-value-state="normal" data-info="taskbar-progress">40%</button>
+            <button type="button" class="secondary small" on:click="progress" data-value-state="paused" data-info="taskbar-progress">Paused</button>
+            <button type="button" class="secondary small" on:click="progress" data-value-state="error" data-info="taskbar-progress">Error</button>
+            <button type="button" class="secondary small" on:click="progress" data-value-state="busy" data-info="taskbar-progress">Busy</button>
+            <button type="button" class="ghost small" on:click="progress" data-value-state="none" data-info="taskbar-progress">Clear</button>
+        </div>
+        <span class="label">Badge</span>
+        <div class="row">
+            <button type="button" class="secondary small" on:click="badge" data-value-delta="1" data-info="taskbar-badge">+1</button>
+            <button type="button" class="secondary small" on:click="badge" data-value-delta="50" data-info="taskbar-badge">+50</button>
+            <button type="button" class="ghost small" on:click="badge" data-value-delta="0" data-info="taskbar-badge">Clear</button>
+            <span class="stat"><b>@State.Badge</b></span>
+        </div>
+    </section>
+
+    <section class="card" data-info="toast">
+        <header><h2>Toast notifications</h2><code>ShowNotification</code></header>
+        <div class="row wrap">
+            <button type="button" on:click="toast" data-value-op="show" data-info="toast">Show a toast</button>
+            <button type="button" class="secondary" on:click="toast" data-value-op="progress" data-info="toast-progress">Advance its progress</button>
+            <button type="button" class="ghost" on:click="toast" data-value-op="clear" data-info="toast-clear">Clear and unregister</button>
+        </div>
+        <p class="muted">It has two buttons, a reply box and a progress bar. Clicks and replies arrive in <code>NotificationActivated</code> and the log.</p>
+    </section>
+
+    <section class="card" data-info="shell">
+        <header><h2>Shell</h2><code>Shell.Open</code></header>
+        <div class="row wrap">
+            <a class="button secondary" href="https://github.com/mganss/Helix" data-info="links">Open a link</a>
+            <button type="button" class="secondary" on:click="shell" data-value-op="notepad" data-info="shell-open">Start Notepad</button>
+            <button type="button" class="secondary" on:click="shell" data-value-op="trash" data-info="trash">Create and trash a file</button>
+        </div>
+        <p class="muted">Links open in the default browser after <code>LinkOpening</code> has seen them.</p>
+    </section>
+</div>

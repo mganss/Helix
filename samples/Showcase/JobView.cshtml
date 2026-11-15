@@ -1,0 +1,18 @@
+@functions {
+    public AppState State { get; init; } = new();
+}
+<div class="job">
+    <div class="job-head"><span>@State.ImportStatus</span><b>@((State.ImportProgress * 100).ToString("0"))%</b></div>
+    <progress max="1" value="@State.ImportProgress.ToString(System.Globalization.CultureInfo.InvariantCulture)" aria-label="Import progress"></progress>
+    <div class="row">
+        @if (State.ImportRunning)
+        {
+            <button type="button" id="stop-import" class="secondary" on:click="cancel/import" data-info="cancel">Stop</button>
+        }
+        else
+        {
+            <button type="button" id="start-import" on:click="import" data-info="async-action">Import 40 files</button>
+        }
+    </div>
+    <p class="muted">Progress renders only this card and the taskbar button; Stop cancels the action's token.</p>
+</div>

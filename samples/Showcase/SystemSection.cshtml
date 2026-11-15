@@ -1,0 +1,71 @@
+@functions {
+    public AppState State { get; init; } = new();
+}
+<div class="cards">
+    <section class="card" data-info="power">
+        <header><h2>Power and session</h2><code>PowerChanged</code></header>
+        <dl class="facts">
+            <dt>Power</dt><dd>@(Desktop.OnBattery ? "On battery" : "Plugged in")</dd>
+            <dt>Idle for</dt><dd data-signal-text="idle" data-info="idle">—</dd>
+        </dl>
+        <label class="switch" data-info="prevent-sleep"><input type="checkbox" name="keepAwake" checked="@State.KeepAwake" /><span class="track"></span>Keep the computer awake</label>
+        <p class="muted">Lock the screen (Win+L), sleep, or plug in a charger: the events appear in the log.</p>
+    </section>
+
+    <section class="card" data-info="startup">
+        <header><h2>Start at sign-in</h2><code>Startup.Enabled</code></header>
+        <label class="switch" data-info="startup"><input type="checkbox" name="startup" checked="@Startup.Enabled" /><span class="track"></span>Start Helix Showcase when I sign in</label>
+        <p class="muted">Adds the executable to your user’s Run key. Turning it off in Task Manager shows here too.</p>
+    </section>
+
+    <section class="card" data-info="single-instance">
+        <header><h2>One instance, links into the app</h2><code>SingleInstance</code></header>
+        <div class="row wrap">
+            <button type="button" class="secondary" on:click="instance" data-value-op="second" data-info="single-instance">Start a second copy</button>
+            <button type="button" class="secondary" on:click="instance" data-value-op="register" data-info="protocol">Register helix-showcase: links</button>
+            <button type="button" class="secondary" on:click="instance" data-value-op="link" data-info="protocol-open">Open helix-showcase:hello</button>
+            <button type="button" class="ghost" on:click="instance" data-value-op="unregister" data-info="protocol">Unregister</button>
+        </div>
+        <p class="muted">The second copy exits at once and hands its arguments to this window’s <code>SecondInstance</code> event.</p>
+    </section>
+
+    <section class="card wide" data-info="trace">
+        <header><h2>Where the time goes</h2><code>Trace</code></header>
+        <div class="row">
+            <label class="switch" data-info="trace"><input type="checkbox" name="tracing" checked="@State.Tracing" /><span class="track"></span>Record traces</label>
+            <button type="button" class="ghost small" on:click="clearTraces" data-info="trace">Clear</button>
+        </div>
+        @if (State.Traces.Count == 0)
+        {
+            <p class="muted">Turn recording on and use the app. Each action, binding, render and effect is one entry; the newest are at the top.</p>
+        }
+        else
+        {
+            <div class="table-scroll short">
+                <table class="grid">
+                    <thead><tr><th>Kind</th><th>Name</th><th>Outcome</th><th class="num">Handler</th><th class="num">Markup</th><th class="num">Page</th><th class="num">Bytes</th></tr></thead>
+                    <tbody>
+                        @foreach (var t in Enumerable.Reverse(State.Traces))
+                        {
+                            <tr data-key="@t.Kind-@t.Id"><td><span class="kind kind-@t.Kind.ToString().ToLowerInvariant()">@t.Kind</span></td><td>@(t.Name ?? "page")</td><td>@(t.Kind is TraceKind.Action or TraceKind.Binding ? t.Outcome.ToString() : "")</td>
+                                <td class="num">@(t.Kind is TraceKind.Action or TraceKind.Binding ? $"{t.HandlerTime.TotalMilliseconds:0.0} ms" : "")</td>
+                                <td class="num">@(t.Kind == TraceKind.Render ? $"{t.MarkupTime.TotalMilliseconds:0.0} ms" : "")</td>
+                                <td class="num">@(t.PageTime is { } p ? $"{p.TotalMilliseconds:0.0} ms" : "")</td>
+                                <td class="num">@(t.Kind == TraceKind.Render ? t.Bytes.ToString("N0") : "")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="card" data-info="debug">
+        <header><h2>Debugging</h2><code>HELIX_DEBUG=1</code></header>
+        <ul class="list">
+            <li data-info="debug"><b>Debug mode</b> turns on F12 dev tools, page console output and an error overlay.</li>
+            <li data-info="hot-reload"><b>dotnet watch</b> applies edits to views, C# and CSS while the app keeps its state.</li>
+            <li data-info="probe"><b>helix-probe</b> drives the app with real input and takes screenshots.</li>
+            <li data-info="test-session"><b>HelixTestSession</b> runs handlers and renders headless in unit tests.</li>
+        </ul>
+    </section>
+</div>

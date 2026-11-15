@@ -12,6 +12,7 @@ Helix is a Windows desktop UI library for .NET 10. Razor views render HTML into 
 | `src/Helix/Testing/HelixTestSession.cs` | Headless runner for app tests |
 | `tools/Helix.Probe` | `helix-probe`: drives a running app over the DevTools Protocol (also a library) |
 | `samples/HelloWorld` | The interactive sample. `scripts/sync-template.ps1` copies it into `templates/helix` |
+| `samples/Showcase` | A tour of every demonstrable feature. `Features.cs` holds the info panel's descriptions: update them with the API |
 | `tests/Helix.Tests` | Managed checks (no window) |
 | `tests/Helix.WindowTests` | Real WebView2 window: bridge, reconciler, desktop features |
 | `tests/Helix.Smoke` | Drives the published AOT sample or template app from outside |

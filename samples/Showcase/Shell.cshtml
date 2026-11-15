@@ -1,0 +1,59 @@
+@functions {
+    public AppState State { get; init; } = new();
+}
+@{
+    var current = Sections.Get(State.Section);
+    var theme = SystemTheme.Current;
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none';" />
+    <title>Helix Showcase</title>
+    <link rel="stylesheet" href="/app.css" />
+    <script src="/info.js" defer></script>
+</head>
+<body on:keydown.ctrl.f.prevent="openFind" on:keydown.ctrl.l.prevent="clearLog">
+    <header class="titlebar" aria-label="Window title bar" data-info="titlebar">
+        <span class="mark" aria-hidden="true"></span>
+        <span class="brand">Helix <b>Showcase</b></span>
+        <span class="crumb" aria-hidden="true">/ @current.Title</span>
+        <span class="spacer"></span>
+        <span class="pill" data-info="theme"><span class="swatch" aria-hidden="true"></span>@theme.Name@(theme.HighContrast ? " · high contrast" : "")</span>
+        <form class="caption-controls" action="window/menu">
+            <button type="submit" formaction="window/minimize" aria-label="Minimize" data-info="caption">&#xE921;</button>
+            <button type="submit" formaction="window/maximize" aria-label="Maximize or restore" data-info="caption">&#xE922;</button>
+            <button type="submit" formaction="window/close" aria-label="Close" class="close" data-info="caption">&#xE8BB;</button>
+        </form>
+    </header>
+    <div class="app">
+        <nav class="sidebar" aria-label="Sections">
+            <span class="nav-label">Features</span>
+            @foreach (var item in Sections.All)
+            {
+                <button type="button" id="nav-@item.Id" class="nav@(item.Id == State.Section ? " active" : "")" aria-current="@(item.Id == State.Section ? "page" : null)"
+                        on:click="nav" data-value-section="@item.Id" data-info="section:@item.Id">
+                    <i class="icon" aria-hidden="true">@Raw(item.Icon)</i>@item.Title
+                </button>
+            }
+            <div class="nav-foot" data-info="shortcuts">
+                <span><kbd>Ctrl</kbd> <kbd>F</kbd> Find in page</span>
+                <span><kbd>Ctrl</kbd> <kbd>L</kbd> Clear the log</span>
+            </div>
+        </nav>
+        <main class="content" id="content">@RenderBody()</main>
+        <aside class="side">
+            <section class="info" data-hook="info" data-props="@Sections.Props(State.Section)" aria-live="polite" aria-label="About this feature">
+                <span class="info-eyebrow">About this feature</span>
+                <h2 class="info-title">@current.Title</h2>
+                <p class="info-text">@current.Lead</p>
+                <pre class="info-api"></pre>
+                <p class="info-hint">Point at a control or focus a field to see what it does.</p>
+            </section>
+            @await Region("log", () => new LogView { State = State }, tag: "section")
+        </aside>
+    </div>
+</body>
+</html>

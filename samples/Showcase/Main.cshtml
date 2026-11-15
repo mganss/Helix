@@ -1,0 +1,22 @@
+@functions {
+    public AppState State { get; init; } = new();
+}
+@{
+    Layout = new Shell { State = State };
+    var current = Sections.Get(State.Section);
+}
+<header class="section-head" id="content-top" data-info="section:@current.Id">
+    <span class="eyebrow">@current.Eyebrow</span>
+    <h1>@current.Title</h1>
+    <p>@current.Lead</p>
+</header>
+@await RenderAsync(State.Section switch
+{
+    "actions" => new ActionsSection { State = State },
+    "rendering" => new RenderingSection { State = State },
+    "window" => new WindowSection { State = State },
+    "desktop" => new DesktopSection { State = State },
+    "files" => new FilesSection { State = State },
+    "system" => new SystemSection { State = State },
+    _ => new InputsSection { State = State },
+})

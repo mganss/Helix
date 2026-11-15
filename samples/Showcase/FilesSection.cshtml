@@ -1,0 +1,95 @@
+@functions {
+    public AppState State { get; init; } = new();
+}
+<div class="cards">
+    <section class="card" data-info="drop">
+        <header><h2>Drop files in</h2><code>on:drop</code></header>
+        <div class="dropzone" on:drop="drop" data-info="drop">
+            <i class="icon" aria-hidden="true">&#xE896;</i>
+            <b>Drop files or folders from Explorer</b>
+            <span>The zone is highlighted while something is dragged over it</span>
+        </div>
+        @if (State.Dropped.Count > 0)
+        {
+            <ul class="paths">@foreach (var path in State.Dropped) { <li data-key="@path" title="@path">@path</li> }</ul>
+        }
+        <label class="file-input" data-info="file-input">
+            <input type="file" multiple on:change="filesPicked" />
+            <span class="button secondary">Choose with a file input…</span>
+        </label>
+    </section>
+
+    <section class="card" data-info="drag-out">
+        <header><h2>Drag files out</h2><code>StartDragAsync</code></header>
+        <ul class="draggables">
+            @foreach (var (id, name, text) in new[] { ("note", "Helix note.txt", "A text file written when the drag starts"), ("report", "Helix report.csv", "A CSV of the first 1,000 rows of the virtual list") })
+            {
+                <li draggable="true" on:dragstart="dragOut" data-value-id="@id" data-info="drag-out"><i class="icon" aria-hidden="true">&#xE8A5;</i><div><b>@name</b><span>@text</span></div></li>
+            }
+        </ul>
+        <p class="muted">Drag one to the desktop, an Explorer window, a mail, or the drop zone next to this card.</p>
+    </section>
+
+    <section class="card wide" data-info="clipboard">
+        <header><h2>Clipboard</h2><code>Clipboard</code></header>
+        <div class="split">
+            <div class="fields">
+                <label for="clip-text">Text</label>
+                <div class="row">
+                    <input id="clip-text" name="clipText" value="@State.ClipText" autocomplete="off" data-info="clipboard-text" />
+                    <button type="button" class="secondary" on:click="copy" data-value-kind="text" data-info="clipboard-text">Copy</button>
+                </div>
+                <div class="row wrap">
+                    <button type="button" class="secondary" on:click="copy" data-value-kind="html" data-info="clipboard-html">Copy HTML</button>
+                    <button type="button" class="secondary" on:click="copy" data-value-kind="image" data-info="clipboard-image">Copy an image</button>
+                    <button type="button" class="secondary" on:click="copy" data-value-kind="files" data-info="clipboard-files">Copy files</button>
+                </div>
+                <button type="button" on:click="paste" data-info="clipboard-paste">Read the clipboard</button>
+            </div>
+            <div class="clip-view" data-info="clipboard-paste">
+                @if (State.PasteCount == 0)
+                {
+                    <p class="muted">Copy something here or in any other app, then read the clipboard. Text, HTML, files and images are shown side by side.</p>
+                }
+                else
+                {
+                    <dl class="facts stacked">
+                        <dt>Text</dt><dd>@(State.PastedText ?? "—")</dd>
+                        <dt>HTML</dt><dd>@(State.PastedHtml is null ? "—" : $"{State.PastedHtml.Length:N0} characters")</dd>
+                        <dt>Files</dt><dd>@(State.PastedFiles is null ? "—" : string.Join(", ", State.PastedFiles.Select(Path.GetFileName)))</dd>
+                        <dt>Image</dt>
+                        <dd>
+                            @if (State.PastedImage is null) { <span>—</span> }
+                            else { <img class="pasted" src="/clipboard/@(State.PasteCount).png" alt="The image on the clipboard" /> }
+                        </dd>
+                    </dl>
+                }
+            </div>
+        </div>
+    </section>
+
+    <section class="card" data-info="find">
+        <header><h2>Find in page</h2><code>FindAsync</code></header>
+        <form action="find" class="row">
+            <input id="find-text" name="findText" type="search" value="@State.FindText" autocomplete="off" data-info="find" />
+            <button type="submit" data-info="find">Find</button>
+        </form>
+        <div class="row">
+            <button type="button" class="secondary small icon-button" on:click="findStep" data-value-step="previous" data-info="find-step" aria-label="Previous match">&#xE70E;</button>
+            <button type="button" class="secondary small icon-button" on:click="findStep" data-value-step="next" data-info="find-step" aria-label="Next match">&#xE70D;</button>
+            <button type="button" class="ghost small" on:click="findStep" data-value-step="stop" data-info="find-step">Stop</button>
+            <span class="stat">@(State.Find is { } f ? (f.Count == 0 ? "No matches" : $"{f.Match} of {f.Count}") : "")</span>
+        </div>
+        <label class="switch" data-info="find-bar"><input type="checkbox" name="findBar" checked="@State.FindBar" /><span class="track"></span>Use the browser’s find bar</label>
+    </section>
+
+    <section class="card" data-info="print">
+        <header><h2>Print and PDF</h2><code>PrintToPdfAsync</code></header>
+        <div class="row wrap">
+            <button type="button" class="secondary" on:click="print" data-value-kind="preview" data-info="print-preview">Print preview</button>
+            <button type="button" class="secondary" on:click="print" data-value-kind="system" data-info="print-system">Windows print dialog</button>
+            <button type="button" on:click="print" data-value-kind="pdf" data-info="print-pdf">Save as PDF…</button>
+        </div>
+        <p class="muted">Printed pages use the stylesheet’s <code>@@media print</code> rules: only this section, without the sidebar and panels.</p>
+    </section>
+</div>

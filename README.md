@@ -10,13 +10,15 @@
 [![Native AOT](https://img.shields.io/badge/Native%20AOT-yes-brightgreen.svg)](#features)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A lightweight Windows desktop UI library for .NET 10. Write the UI as compiled Razor views (`.cshtml`) and plain HTML and CSS, keep the state and logic in C#, and ship a single Native AOT executable of a few MB that shows it in a WebView2 window.
+A lightweight Windows desktop UI library for .NET 10. Write the UI as compiled Razor views (`.cshtml`) and plain HTML and CSS, keep the state and logic in C#, and ship a single Native AOT executable of a few MB that shows it in a WebView2 window. A minimal app is 1 MB and the workbench sample app shown below is 2 MB. 
 
 The window host is written in C# with `LibraryImport` and raw COM vtable calls: no C++, no reflection, no runtime-generated marshalling. HTML attributes call C# handlers directly, so most apps need no JavaScript at all. Helix adds no HTML, CSS or theme of its own; your views own every element.
 
 Helix is designed to be easy for coding agents as well as people: the API is small and explicit, every app created from the template comes with an `AGENTS.md`, and apps can be tested headless or driven for real with `helix-probe`.
 
 ![Helix Workbench sample](docs/images/workbench.svg)
+
+<div align="center"><em>Workbench sample app</em></div>
 
 ## Features
 
@@ -107,11 +109,12 @@ window.Run();
 
 * [Usage guide](docs/usage.md): views, binding, events, rendering, the native window, desktop integration, assets, debugging and testing
 * `AGENTS.md` in every app created with `dotnet new helix`: the same, condensed for coding agents
-* [Samples](samples): `HelloWorld` (the template app), `Minimal` (a static window) and [`Workbench`](samples/Workbench/README.md) (an editor-style app with tabs, search, a command palette and a terminal panel)
+* [Samples](samples): `HelloWorld` (the template app), `Minimal` (a static window) [`Workbench`](samples/Workbench/README.md) (an editor-style app with tabs, search, a command palette and a terminal panel) and [`Showcase`](samples/Showcase/README.md) (a tour of every feature, with a panel that explains the control under the pointer)
 
 ```powershell
 dotnet run --project samples/HelloWorld
 dotnet run --project samples/Workbench
+dotnet run --project samples/Showcase
 ```
 
 ## Building from source

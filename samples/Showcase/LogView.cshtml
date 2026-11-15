@@ -1,0 +1,19 @@
+@functions {
+    public AppState State { get; init; } = new();
+}
+<div class="log-head" data-info="log">
+    <span class="info-eyebrow">Activity</span>
+    <span class="count">@State.Log.Count</span>
+    <button type="button" class="ghost small" on:click="clearLog" data-info="log">Clear</button>
+</div>
+<ol class="log" id="log-list" aria-label="Activity log">
+    @for (var i = State.Log.Count - 1; i >= 0; i--)
+    {
+        var entry = State.Log[i];
+        <li data-key="@(i)-@entry.Time.Ticks" class="cat-@entry.Category"><time>@entry.Time.ToString("HH:mm:ss")</time><span class="tag">@entry.Category</span><span class="text">@entry.Text</span></li>
+    }
+    @if (State.Log.Count == 0)
+    {
+        <li class="empty">Events from handlers, windows, the tray and the system appear here.</li>
+    }
+</ol>

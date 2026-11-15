@@ -1,0 +1,9 @@
+@functions {
+    public AppState State { get; init; } = new();
+}
+<div class="counters">
+    <div><b>@State.RawInputs</b><span>every input</span></div>
+    <div><b>@State.ThrottledInputs</b><span>throttled · 500 ms</span></div>
+    <div><b>@State.DebouncedInputs</b><span>debounced · 400 ms</span></div>
+</div>
+<button type="button" class="ghost small" on:click="resetCounters" data-info="region">Reset</button>
