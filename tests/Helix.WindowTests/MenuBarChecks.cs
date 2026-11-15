@@ -139,8 +139,9 @@ internal static class MenuBarChecks
             var (menuRect, frame) = SystemMenuAndFrame(systemMenu, hwnd);
             PostMessage(systemMenu, 0x100, 0x1B, 0);
             await Until(() => FindWindow("#32768", null) == 0, "System menu closing");
-            // With menus set to open to the left of the hand (MenuDropAlignment, the right-handed pen setting), Windows lines up
-            // the menu's right edge instead, then flips or clamps it at the screen edge, so only its top says where it was placed.
+            // With menus set to open to the left of the hand (MenuDropAlignment, the right-handed pen setting), Windows sometimes
+            // lines up the menu's right edge with the caption icon instead, then clamps it at the screen edge; in about half the
+            // runs here, from the moment the window opens. Notepad and a fresh Helix window never did. Only the top is checked then.
             var rightAligned = 0;
             SystemParametersInfo(0x1B, 0, ref rightAligned, 0); // SPI_GETMENUDROPALIGNMENT
             if (rightAligned != 0) Console.WriteLine("SKIP: the system menu's left edge (menus open right-aligned on this machine)");
