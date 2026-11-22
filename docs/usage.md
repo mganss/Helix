@@ -18,10 +18,17 @@ This guide covers everything an app built with Helix uses: views, bindings, even
 
 ### Requirements
 
+Windows:
+
 - Windows 10 or 11, x64
 - The latest [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Apps from the template treat warnings as errors, so an SDK with a known vulnerability fails the build with NU1903; update the SDK rather than turn the warning off
 - The [Evergreen WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 11 and current Windows 10 already include. Users of your app need it too.
 - For Native AOT publishing: Visual Studio or the Build Tools with the **Desktop development with C++** workload, which provides the native linker and Windows SDK that .NET Native AOT uses. Helix itself has no C++ code.
+
+Linux (see [Linux](#linux)):
+
+- x64, with GTK 4.10 or later and the WebKitGTK 6.0 API (WebKitGTK 2.40 or later): Ubuntu 24.04 and later, Debian 13, Fedora 39 and later. These are the newest versions any function Helix calls needs, by the GObject Introspection data. Users of your app need the runtime packages, `libgtk-4-1` and `libwebkitgtk-6.0-4` on Debian and Ubuntu.
+- The .NET 10 SDK, and for Native AOT publishing `clang` and `zlib1g-dev`.
 
 ### Create an app
 
@@ -75,6 +82,14 @@ dotnet publish MyApp -c Release -r win-x64
 ```
 
 This produces a Native AOT executable of about 1.6 MB. Ship `WebView2Loader.dll` beside it. If the WebView2 Runtime is missing on the user's computer, `Run` throws `WebView2RuntimeNotFoundException` with the download link. PDBs are for debugging and are not needed at run time.
+
+On Linux, publish on Linux (Native AOT does not cross-compile between operating systems):
+
+```bash
+dotnet publish MyApp -c Release -r linux-x64
+```
+
+The executable (about 2.2 MB for the template app) is all you ship; GTK and WebKitGTK come from the distribution. A missing GTK or WebKitGTK throws `BrowserEngineNotFoundException`, the base class of `WebView2RuntimeNotFoundException`, so one `catch` covers both. The binary needs the glibc of the machine that built it or a newer one, so publish on the oldest distribution you support.
 
 ## Razor and composition
 
@@ -388,7 +403,7 @@ window.On("rowMenu", async (e, token) =>
 | Menus | `ShowMenuAsync(items)` at the mouse pointer: `MenuItem(id, text)` with `Enabled`, `Checked`, `Items` (submenu), `Shortcut` (shown right-aligned), `MenuItem.Separator`. Returns the chosen id or `null`. `Menu` sets the menu bar of a `SystemFrame` window; `MenuItemClicked` reports its choices, including shortcuts. Tests: `session.ChooseMenuItem(id)`. |
 | Notifications | `ShowNotification(new Notification(title, text) { ... })`, `UpdateNotification(tag, progress)`, `RemoveNotification(tag)`, `ClearNotifications()`, `NotificationActivated`; `Notifications.Unregister(appId)` in an uninstaller. See below. |
 | Tray | `AddTrayIcon(tooltip)`: `Icon` (the bytes of an .ico file, such as a status or an animation frame; `null` shows the window's icon; the image nearest the small-icon size is used), `Menu`, `Click`, `MenuItemClicked`, `ShowNotification(title, text)` (a simple balloon, shown as a toast on Windows 10 and 11), `NotificationClicked`, `Dispose()`. |
-| Hotkeys | `using var key = window.AddHotKey("ctrl+alt+space", () => window.Activate());` registers a system-wide key combination, written as in helix-probe's `press`: `ctrl`, `alt`, `shift` or `meta`, then a letter, digit, `F1`–`F24`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown` or an arrow key (`ArrowUp`...). Case does not matter. The handler runs on the UI thread even while another app has focus. Holding the keys runs it once. If another app or window already holds the combination, `AddHotKey` throws `InvalidOperationException`; called before `Run` or from another thread, it reports that through `UnhandledException` instead. `Dispose()` unregisters it, and closing the window does too. |
+| Hotkeys | `using var key = window.AddHotKey("ctrl+alt+space", () => window.Activate());` registers a system-wide key combination, written as in helix-probe's `press`: `ctrl`, `alt`, `shift` or `meta`, then a letter, digit, `F1`–`F24`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown` or an arrow key (`ArrowUp`...). Case does not matter. The handler runs on the UI thread even while another app has focus. Holding the keys runs it once. If another app or window already holds the combination, `AddHotKey` throws `InvalidOperationException`; called before `Run` or from another thread, it reports that through `UnhandledException` instead. `Dispose()` unregisters it, and closing the window does too. On Linux hotkeys need X11; under Wayland `AddHotKey` throws. |
 | Taskbar | `SetProgress(0.4)`, `SetProgress(null)`, `ProgressState.Paused`/`Error`/`Indeterminate`. `SetBadge(3)` shows a number as a round badge in the accent colour (above 99 it shows `99+`); `SetBadge(0)` or `SetBadge(null)` clears it. `SetBadge("warn.ico", "Sync failed")` shows your own icon; the text is what screen readers announce. Owned windows have no taskbar button, so `SetBadge` throws there. Windows 10 hides badges while "Use small taskbar buttons" is on. `Flash()` flashes the taskbar button and title bar until the user switches to the window. |
 | One instance | `if (!SingleInstance.Claim(args: args)) return;` at startup. Later launches pass their arguments to the first instance's `SecondInstance` event, after its window is brought forward. |
 | Links into the app | `Shell.RegisterProtocol("myapp")` makes `myapp:...` links (from a browser, an email or `Shell.Open`) start the executable with the link as its only argument; with `SingleInstance.Claim(args: args)`, a link opened while the app runs arrives in `SecondInstance` instead. Per user, no administrator rights; registering again updates the path. `Shell.UnregisterProtocol("myapp")` in an uninstaller. Validate the link like any other input. |
@@ -462,7 +477,7 @@ Agents and people check an app the same way. `dotnet new helix` also writes an `
 
 Helix's build targets enable this in Debug builds only: they turn on the startup hooks that `PublishAot` turns off and `dotnet watch` needs. Published apps contain none of it. `<HelixHotReload>false</HelixHotReload>` turns it off.
 
-`RemoteDebuggingPort`, or `HELIX_DEBUG_PORT`, opens the Chrome DevTools Protocol for external tools. The app then uses a separate `WebView2-Debug` profile, so it can run beside a normal instance and probe runs don't touch the user's data. Never ship it enabled, because any local process could then control the page.
+`RemoteDebuggingPort`, or `HELIX_DEBUG_PORT`, opens the Chrome DevTools Protocol for external tools (on Linux, the subset `helix-probe` uses). The app then uses a separate `WebView2-Debug` (`WebKit-Debug`) profile, so it can run beside a normal instance and probe runs don't touch the user's data. Never ship it enabled, because any local process could then control the page.
 
 **Tracing.** To find out what is slow, subscribe to `Trace`. Each action and binding invocation, render and effects application is one `HelixTraceEntry`, raised on the UI thread:
 
@@ -496,9 +511,31 @@ The steps are `eval`, `wait EXPR JSON`, `click`, `rightclick`, `dblclick`, `type
 
 If the WebView2 Runtime is missing, `Run` throws `WebView2RuntimeNotFoundException` with the download link.
 
+## Linux
+
+The Linux host is a GTK 4 window with a WebKitGTK 6.0 web view, written like the Windows one: C# with `LibraryImport` into the system's GTK, GLib and WebKitGTK libraries, whose signatures `scripts/generate-gtk-abi.cs` generates from their GObject Introspection files. Views, bindings, events, actions, regions, virtual lists, signals, hooks, effects, tracing, diagnostics, debug mode and hot reload work unchanged. The differences:
+
+- **Page origin.** The page is served from `helix://app/` instead of `https://app.helix.local/`, because WebKitGTK cannot serve `https:` itself. It is a secure context with the same rules. Use relative URLs (`/app.css`, `dyn/x`) and the page works on both; `DesktopWindow.Origin` gives the origin for code that needs it.
+- **Drag areas.** WebKit does not support `app-region`, so Helix reads the `app-region` declarations of `<style>` elements, style attributes and the style sheets it serves, and moves the window through the compositor when the page is pressed there. A `data-window-drag="drag"` or `"no-drag"` attribute marks an area too. Resize edges are thin strips over the page's border; a double-click on a drag area maximizes, a right-click opens the window menu.
+- **X11 and Wayland.** GTK uses Wayland in Wayland sessions and X11 in X11 sessions (Xfce, Cinnamon, MATE and most tiling window managers); `GDK_BACKEND=x11` runs an app on X11 under Wayland too, through XWayland. Window position, keep-above, attention, the window icon and global hotkeys depend on it:
+  - **Under X11** they work as on Windows. `Bounds` and `SetBounds` include the window manager's frame, `Center` uses the monitor's work area, saved placement restores the position, `Topmost` and `Flash` go to the window manager as `_NET_WM_STATE_ABOVE` and `_NET_WM_STATE_DEMANDS_ATTENTION`, and `IconPath` sets the window's icon (its PNG and 32-bit images).
+  - **Under Wayland** apps cannot place windows or know where they are: `Bounds` reports the size with X and Y 0, `SetBounds` sets the size, `Center`, `Topmost` and `Flash` do nothing, and saved placement restores the size and maximized state. `AddHotKey` throws, since Wayland gives apps no key grabs.
+- **Icons.** Docks and taskbars take the app's icon from its `.desktop` file, matched by the app ID (`WindowOptions.AppId`, else the executable's name). Under Wayland that is the only source; under X11 `IconPath` also sets the window's own icon, which window switchers show.
+- **Taskbar progress and badges** use the launcher API of the Ubuntu dock, Dash to Dock and KDE, which find the app through the same `.desktop` file. Badges show counts; icon badges are not shown.
+- **Tray icons** are not available: `AddTrayIcon` returns an icon that is not shown. GNOME shows tray icons only with an extension. **Global hotkeys** are key grabs under X11, which another app's grab of the same keys refuses, as on Windows; under Wayland, which would need the desktop portal's shortcut session, `AddHotKey` throws.
+- **Notifications** go through the desktop's notification service. Buttons work; a reply field appears where the service supports inline replies (KDE), progress shows as a value, and a click reaches the app only while it runs.
+- **Dialogs and menus** are GTK's: `GtkFileDialog` (through the file chooser portal where there is one), `GtkAlertDialog` without icons, and popover menus at the pointer.
+- **Find in page** has no find bar; `WholeWord` matches at word starts.
+- **Printing** uses GTK's print dialog; `PrintToPdfAsync` prints to the "Print to File" printer.
+- **Start at sign-in and URL schemes** are `.desktop` files in `~/.config/autostart` and `~/.local/share/applications`. **Single instance** forwards later launches over a socket in `$XDG_RUNTIME_DIR`. **Power and session events** come from logind and UPower; `PreventSleep` takes a logind inhibitor, or the desktop portal's where logind asks for authentication.
+- **Clipboard** is GTK's: text, HTML, files (as `text/uri-list`) and PNG images. Calls from other threads run on the UI thread and wait for it.
+- **Automation.** `RemoteDebuggingPort` and `HELIX_DEBUG_PORT` open a small DevTools Protocol server in the app that answers `helix-probe` (`Runtime.evaluate`, `Input.*`, `Page.captureScreenshot`, console events). Input is real under X11 (XTest) and synthetic page events under Wayland. `<HelixAutomation>false</HelixAutomation>` leaves the server out of the executable (about 50 KB).
+
+`scripts/linux/window-tests.sh` runs the window tests on a private Xvfb display, which is X11; with `openbox` installed, the X11 checks start it for the requests that need a window manager. `scripts/linux/check.sh` runs all Linux checks.
+
 ## Limitations
 
-- Packaging targets **Windows x64 only**.
+- Packaging targets **Windows x64** and **Linux x64**. Linux ARM64 is untested.
 - One blocking `Run` call runs a UI thread's windows: its own, any number of top-level windows opened with `Open()`, and owned windows.
 - The reconciler is small, not a full virtual DOM: custom elements with internal state may need more work.
 - Full screen reader and high-contrast audits have not been done.

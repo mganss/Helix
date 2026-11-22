@@ -9,10 +9,9 @@ internal sealed unsafe partial class WindowsHost
     private bool findActive;
     private (int Match, int Count) findStatus;
     /// <summary>Called with the active match (1-based, 0 for none) and the match count whenever either changes.</summary>
-    internal Action<int, int>? FindChanged;
 
     /// <summary>Starts a new search from the top of the page and calls <paramref name="completed"/> with the HRESULT and the match count.</summary>
-    internal void StartFind(string text, FindOptions options, Action<int, int> completed)
+    internal override void StartFind(string text, FindOptions options, Action<int, int> completed)
     {
         var finder = Finder();
         if (Com.TryQuery(environment, Abi.Environment15.Iid, out var environment15) < 0) throw Unsupported();
@@ -41,10 +40,10 @@ internal sealed unsafe partial class WindowsHost
 
     // Without a search WebView2 fails these, not silently as documented. The user may have closed the find bar since the last
     // search, so failures are ignored.
-    internal void FindNext() { if (findActive) _ = Com.Call(find, Abi.Find.FindNext); }
-    internal void FindPrevious() { if (findActive) _ = Com.Call(find, Abi.Find.FindPrevious); }
+    internal override void FindNext() { if (findActive) _ = Com.Call(find, Abi.Find.FindNext); }
+    internal override void FindPrevious() { if (findActive) _ = Com.Call(find, Abi.Find.FindPrevious); }
     // Stop keeps the last count and match, so the window reports that nothing is found any more.
-    internal void StopFind()
+    internal override void StopFind()
     {
         if (find == 0) return;
         findActive = false;
@@ -64,7 +63,7 @@ internal sealed unsafe partial class WindowsHost
         Subscribe(find, Abi.Find.add_ActiveMatchIndexChanged, Abi.Find.remove_ActiveMatchIndexChanged, Abi.FindActiveMatchIndexChangedEventHandler.Iid, _ => RaiseFindChanged());
         return find;
     }
-    internal (int Match, int Count) Status()
+    internal override (int Match, int Count) Status()
     {
         var count = Math.Max(0, Com.GetInt(find, Abi.Find.get_MatchCount));
         return (count == 0 ? 0 : Math.Max(0, Com.GetInt(find, Abi.Find.get_ActiveMatchIndex)), count);

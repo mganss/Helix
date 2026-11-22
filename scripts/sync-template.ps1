@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
-$version = ([xml](Get-Content (Join-Path $repo 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
+$version = @(([xml](Get-Content (Join-Path $repo 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
 $source = Join-Path $repo 'samples/HelloWorld'
 $destination = Join-Path $repo 'templates/helix'
 New-Item -ItemType Directory -Force (Join-Path $destination 'assets') | Out-Null

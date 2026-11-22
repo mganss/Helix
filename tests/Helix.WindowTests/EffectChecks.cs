@@ -36,7 +36,7 @@ internal static class EffectChecks
             await window.RefreshAsync(); // Renders, but must not apply the effects yet.
             earlyFocus = await window.ExecuteScriptAsync("document.activeElement.id");
         });
-        window.On("fx-hotkey", _ => hotKey = window.AddHotKey(HotKeys, () => { state.EffectIds.Add("fx-hot"); fx.Focus("fx-hot"); }));
+        if (!OperatingSystem.IsLinux()) window.On("fx-hotkey", _ => hotKey = window.AddHotKey(HotKeys, () => { state.EffectIds.Add("fx-hot"); fx.Focus("fx-hot"); }));
     }
 
     internal static async Task Run(DesktopWindow window, ProbeState state, nint main, Func<string, Task> script, Func<string, string, Task> expect, Func<string, string, Task> waitFor)
@@ -102,13 +102,7 @@ internal static class EffectChecks
         if (earlyFocus != "\"\"") throw new InvalidOperationException("Effects were applied by a RefreshAsync inside the handler; focus was " + earlyFocus);
 
         // A hotkey handler (WM_HOTKEY posted directly, so it needs no real input) renders and then focuses.
-        if (RegisterHotKey(0, 0x7A12, 0x7, 0x84) == 0) throw new InvalidOperationException(HotKeys + " is already taken on this machine.");
-        UnregisterHotKey(0, 0x7A12);
-        await script(blur + "; helix.invoke('fx-hotkey')");
-        for (var i = 0; i < 100 && Volatile.Read(ref hotKey) is null; i++) await Task.Delay(50);
-        PostMessage(main, 0x312, (nuint)hotKey!.Id, 0);
-        await waitFor("document.activeElement.id", "\"fx-hot\"");
-        hotKey.Dispose();
+        if (OperatingSystem.IsWindows()) await HotKeyEffects(window, script, waitFor, blur, main);
 
         // Outside a handler there is nothing to attach effects to.
         try { window.AfterRender.Focus("fx-new"); throw new InvalidOperationException("AfterRender outside a handler was accepted."); }
@@ -117,6 +111,16 @@ internal static class EffectChecks
 
         await script("helix.invoke('fx-hide')");
         await waitFor("!!document.getElementById('effects')", "false");
+    }
+    private static async Task HotKeyEffects(DesktopWindow window, Func<string, Task> script, Func<string, string, Task> waitFor, string blur, nint main)
+    {
+        if (RegisterHotKey(0, 0x7A12, 0x7, 0x84) == 0) throw new InvalidOperationException(HotKeys + " is already taken on this machine.");
+        UnregisterHotKey(0, 0x7A12);
+        await script(blur + "; helix.invoke('fx-hotkey')");
+        for (var i = 0; i < 100 && Volatile.Read(ref hotKey) is null; i++) await Task.Delay(50);
+        PostMessage(main, 0x312, (nuint)hotKey!.Id, 0);
+        await waitFor("document.activeElement.id", "\"fx-hot\"");
+        hotKey.Dispose();
     }
 
     private const string HotKeys = "ctrl+alt+shift+F21";

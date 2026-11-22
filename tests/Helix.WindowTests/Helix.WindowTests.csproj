@@ -1,10 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
-  <!-- Drives the bridge in a real WebView2 window. Run: scripts/window-tests.ps1 -->
+  <!-- Drives the bridge in a real WebView2 or GTK window. Run: scripts/window-tests.ps1, or scripts/linux/window-tests.sh on Linux -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
     <HelixEmbeddedAssets>embedded</HelixEmbeddedAssets>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Checks pick their platform at run time; the analyzer does not follow those choices into handlers. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

@@ -85,7 +85,8 @@ internal static class ScriptingChecks
         // Drag and drop: files dropped on an on:drop element reach C# with their full paths, through the window's drop target.
         // Sources permit different effects: Explorer offers copy, move and link; some (the desktop, other apps) offer only move or link.
         // The zone takes copy when it may, otherwise what the source permits, so the cursor shows the drop is possible.
-        foreach (var (allowed, expected) in new[] { (1u, 1), (7u, 1), (2u, 2), (4u, 4) })
+        // The simulation drives the window's OLE drop target, so it runs on Windows; Linux gets drops through GTK.
+        foreach (var (allowed, expected) in OperatingSystem.IsWindows() ? new[] { (1u, 1), (7u, 1), (2u, 2), (4u, 4) } : [])
         {
             state.Dropped = ""; state.DropEffects = null;
             await script($"const r = document.getElementById('dropzone').getBoundingClientRect(); helix.invoke('simulate-drop', {{x: String(Math.round((r.left + r.width / 2) * devicePixelRatio)), y: String(Math.round((r.top + r.height / 2) * devicePixelRatio)), allowed: '{allowed}'}})");
@@ -96,9 +97,9 @@ internal static class ScriptingChecks
         }
         // Outside a drop zone the cursor shows that nothing can be dropped there.
         state.DropEffects = null;
-        await script("const r = document.getElementById('press').getBoundingClientRect(); helix.invoke('simulate-drop', {x: String(Math.round((r.left + r.width / 2) * devicePixelRatio)), y: String(Math.round((r.top + r.height / 2) * devicePixelRatio)), allowed: '7'})");
-        await Until(() => state.DropEffects is not null, "Drop outside a zone");
-        if (state.DropEffects is not { Over: 0 }) throw new InvalidOperationException($"Outside a drop zone the target reported {state.DropEffects}, expected no effect.");
+        if (OperatingSystem.IsWindows()) await script("const r = document.getElementById('press').getBoundingClientRect(); helix.invoke('simulate-drop', {x: String(Math.round((r.left + r.width / 2) * devicePixelRatio)), y: String(Math.round((r.top + r.height / 2) * devicePixelRatio)), allowed: '7'})");
+        if (OperatingSystem.IsWindows()) await Until(() => state.DropEffects is not null, "Drop outside a zone");
+        if (OperatingSystem.IsWindows() && state.DropEffects is not { Over: 0 }) throw new InvalidOperationException($"Outside a drop zone the target reported {state.DropEffects}, expected no effect.");
 
         // Dragging files out: on:dragstart replaces the page's own drag (prevented) with the native one the handler starts. A
         // drag the page starts from script has no mouse button held, so none starts and the handler gets DragEffect.None at once.

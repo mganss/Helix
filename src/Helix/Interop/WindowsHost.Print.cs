@@ -5,7 +5,7 @@ namespace Helix.Interop;
 // Printing (ICoreWebView2_16) and PDF output (ICoreWebView2_7). All members run on the window's UI thread.
 internal sealed unsafe partial class WindowsHost
 {
-    internal void ShowPrintDialog(bool system)
+    internal override void ShowPrintDialog(bool system)
     {
         var web16 = PrintInterface(Abi.WebView16.Iid);
         try { Com.Check(Com.SetInt(web16, Abi.WebView16.ShowPrintUI, system ? 1 : 0)); } // COREWEBVIEW2_PRINT_DIALOG_KIND_BROWSER or _SYSTEM
@@ -13,7 +13,7 @@ internal sealed unsafe partial class WindowsHost
     }
 
     /// <summary>Calls <paramref name="completed"/> with the HRESULT and a COREWEBVIEW2_PRINT_STATUS.</summary>
-    internal void Print(PrintOptions? options, Action<int, int> completed)
+    internal override void Print(PrintOptions? options, Action<int, int> completed)
     {
         var web16 = PrintInterface(Abi.WebView16.Iid);
         var settings = PrintSettings(options, printer: true);
@@ -26,7 +26,7 @@ internal sealed unsafe partial class WindowsHost
     }
 
     /// <summary>Calls <paramref name="completed"/> with the HRESULT and whether the file was written (a BOOL).</summary>
-    internal void PrintToPdf(string path, PrintOptions? options, Action<int, int> completed)
+    internal override void PrintToPdf(string path, PrintOptions? options, Action<int, int> completed)
     {
         var web7 = PrintInterface(Abi.WebView7.Iid);
         var settings = PrintSettings(options, printer: false);

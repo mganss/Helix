@@ -47,8 +47,11 @@ internal static class Program
             window.Run();
             return 0;
         }
-        DesktopChecks.Register(window);
-        NotificationChecks.Register(window);
+        // On Linux the bridge, reconciler and page-side checks run as on Windows; the Win32, COM and UI Automation modules give way
+        // to LinuxChecks.
+        var linux = OperatingSystem.IsLinux();
+        if (!linux) DesktopChecks.Register(window);
+        if (!linux) NotificationChecks.Register(window);
         ScriptingChecks.Register(window, state);
         FormChecks.Register(window, state);
         DiagnosticChecks.Register(window, state);
@@ -56,9 +59,10 @@ internal static class Program
         ConcurrencyChecks.Register(window, state);
         TraceChecks.Register(window, state);
         HookChecks.Register(window, state);
-        PowerChecks.Register(window, state);
+        if (!linux) PowerChecks.Register(window, state);
+        if (linux) LinuxChecks.Register(window, state);
         PrintChecks.Register(window);
-        MenuBarChecks.Register(window);
+        if (!linux) MenuBarChecks.Register(window);
         var failures = new List<string>();
         window.UnhandledException += e => { if (e.Message != ScriptingChecks.Planted && e.Message != EffectChecks.Planted && !e.Message.Contains(HookChecks.Planted)) failures.Add(e.ToString()); };
 
@@ -69,16 +73,16 @@ internal static class Program
             {
                 await window.Ready.WaitAsync(TimeSpan.FromSeconds(20));
 
-                await DesktopChecks.CheckClientSize(window);
+                if (!linux) await DesktopChecks.CheckClientSize(window);
                 if (args.Contains("--client-size-only")) return;
                 await DiagnosticChecks.RunAtStart(Script, Expect, WaitFor);
 
                 // Debounce, and a model update for an older value never overwrites newer typing in the focused field.
                 await Script("const s=document.getElementById('search'); s.focus(); s.value='a'; s.dispatchEvent(new Event('input',{bubbles:true}))");
                 await Task.Delay(170);
-                await Script("const s=document.getElementById('search'); s.value='ab'; s.dispatchEvent(new Event('input',{bubbles:true}))");
-                await Task.Delay(30);
-                await Script("const s=document.getElementById('search'); s.value='abc'; s.dispatchEvent(new Event('input',{bubbles:true}))");
+                // The next two edits are 30 ms apart in the page, whatever a script call from here takes.
+                await Script("const s=document.getElementById('search'); s.value='ab'; s.dispatchEvent(new Event('input',{bubbles:true})); setTimeout(() => { s.value='abc'; s.dispatchEvent(new Event('input',{bubbles:true})); }, 30)");
+                await Task.Delay(60);
                 for (var i = 0; i < 12; i++)
                 {
                     await Task.Delay(50);
@@ -142,15 +146,22 @@ internal static class Program
                 await Expect("document.querySelectorAll('[data-region=rows] tr[data-key]').length < 200 && document.getElementById('scroller').scrollTop === 100000", "true");
                 await Expect("(()=>{const s=document.getElementById('scroller'),r=document.querySelector('tr[data-key=\"row-5000\"]');return Math.round(r.getBoundingClientRect().top - s.getBoundingClientRect().top)})()", "0");
 
+                var main = linux ? 0 : System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
                 await ScriptingChecks.Run(window, state, Script, Expect, WaitFor);
                 await HookChecks.Run(Script, Expect, WaitFor);
-                await FormChecks.Run(window, state, System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle, Script, Expect, WaitFor);
+                if (!linux) await FormChecks.Run(window, state, main, Script, Expect, WaitFor);
                 await DiagnosticChecks.Run(Script, Expect, WaitFor);
-                await EffectChecks.Run(window, state, System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle, Script, Expect, WaitFor);
+                await EffectChecks.Run(window, state, main, Script, Expect, WaitFor);
                 await ConcurrencyChecks.Run(state, Script, Expect, WaitFor);
                 await TraceChecks.Run(window, Script, Expect, WaitFor);
                 await HotReloadChecks.Run(window, state, Script, Expect, WaitFor);
-                await PowerChecks.Run(window, state, System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle, WaitFor);
+                if (linux)
+                {
+                    await FindChecks.Run(window, state, WaitFor);
+                    await LinuxChecks.Run(window, state, Script, Expect, WaitFor);
+                    return;
+                }
+                await PowerChecks.Run(window, state, main, WaitFor);
                 await NotificationChecks.Run(window, state);
                 await PrintChecks.Run(window, Script);
                 await FindChecks.Run(window, state, WaitFor);
@@ -166,6 +177,11 @@ internal static class Program
         if (DesktopChecks.Second is { Completion.IsCompleted: false }) failures.Add("Run returned while a top-level window was still open.");
         test.GetAwaiter().GetResult();
         if (args.Contains("--client-size-only")) { Console.WriteLine(failures.Count == 0 ? "PASS: native client CSS size and render preservation" : "FAIL: " + string.Join(Environment.NewLine, failures)); return failures.Count == 0 ? 0 : 1; }
+        if (OperatingSystem.IsLinux())
+        {
+            Console.WriteLine(failures.Count == 0 ? "PASS (Linux): on: debounce, throttle, stop, self, key filters, modifiers, dblclick, auxclick, values; keyed insert, move, remove; region refresh; signals; virtual list; scripting, hooks, diagnostics, after-render effects, concurrency, tracing, hot reload, find in page; " + LinuxChecks.Summary : "FAIL: " + string.Join(Environment.NewLine, failures));
+            return failures.Count == 0 ? 0 : 1;
+        }
         Console.WriteLine(failures.Count == 0 ? "PASS: on: debounce, throttle, stop, self, key filters, modifiers, dblclick, auxclick, values; focused field keeps newer typing; keyed insert, move, remove; region refresh; signals; virtual list; after-render effects; ignored and latest-wins actions; tracing; hot reload of assets, views and scripts; typed binds, hooks and their lifetimes, data-ignore, debug console and overlay, file drop, dragstart for dragging files out, textarea, select, multi-select, rapid input, IME composition, change bindings, file input, multi-value submit, links, browser settings, edit-only context menus, details and modal dialog state, pointer events, resources, diagnostics; accessibility (UI Automation), touch tap and pan, pen, window control, closing, theme, top-level, owned and modal windows, main window closing first, hotkeys, taskbar badges, placement, system frame, backdrop fallback, menus, menu bar (dark and light), message box, file dialogs, tray, notifications, power and session events, logoff, printing (PDF output, print dialog, window.print()), find in page, single instance, protocol links, taskbar flash, clipboard" + (ThemeCheck.Ran ? ", theme change at run time" : "") + InputDesktop.Summary : "FAIL: " + string.Join(Environment.NewLine, failures));
         return failures.Count == 0 ? 0 : 1;
 

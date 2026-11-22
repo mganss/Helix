@@ -1,5 +1,8 @@
 * text=auto eol=crlf
 
+# Shell scripts run in bash on Linux, which a carriage return breaks.
+*.sh text eol=lf
+
 *.ico binary
 *.png binary
 *.dll binary

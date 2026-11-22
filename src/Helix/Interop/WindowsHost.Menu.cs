@@ -6,6 +6,8 @@ namespace Helix.Interop;
 internal sealed unsafe partial class WindowsHost
 {
     private nint menuBar;
+    // Set by the first menu bar, so windows without one leave this code to the trimmer.
+    private Func<uint, nuint, nint, nint?>? menuHook;
     private readonly List<MenuItem> barCommands = [];
     private readonly List<bool> barEnabled = [];
     private readonly List<(uint Modifiers, uint Key, int Command)> barShortcuts = [];
@@ -15,8 +17,9 @@ internal sealed unsafe partial class WindowsHost
     internal Func<int, int, nint, bool>? MenuKeys { get; private set; }
 
     /// <summary>Replaces the menu bar; null or empty removes it. The window grows or shrinks by the bar, so the page keeps its size.</summary>
-    internal void SetMenuBar(IReadOnlyList<MenuItem>? items)
+    internal override void SetMenuBar(IReadOnlyList<MenuItem>? items)
     {
+        menuHook ??= MenuMessage;
         var previous = menuBar;
         GetClientRect(window, out var before);
         barCommands.Clear(); barEnabled.Clear(); barShortcuts.Clear();
@@ -51,8 +54,17 @@ internal sealed unsafe partial class WindowsHost
         }
         return "";
     }
+    private nint? MenuMessage(uint id, nuint wp, nint lp)
+    {
+        if (id == 0x111 && lp == 0 && wp >> 16 == 0 && BarCommand((int)(wp & 0xFFFF)) is { } command) // WM_COMMAND from the menu bar
+        {
+            events?.MenuCommand(command);
+            return 0;
+        }
+        return id is 0x91 or 0x92 or 0x85 or 0x86 ? MenuBarMessage(id, wp, lp) : null; // Menu bar and non-client painting
+    }
     /// <summary>The id of a menu bar entry from WM_COMMAND's command, or null.</summary>
-    internal string? BarCommand(int command) => menuBar != 0 && command >= 1 && command <= barCommands.Count ? barCommands[command - 1].Id : null;
+    private string? BarCommand(int command) => menuBar != 0 && command >= 1 && command <= barCommands.Count ? barCommands[command - 1].Id : null;
 
     // Keys go to WebView2, not this window, so a Win32 accelerator table never sees them: shortcuts are matched here. Alt alone,
     // F10 and Alt with a top-level access key are passed to the window as the key messages Windows would have sent it, so
@@ -133,7 +145,7 @@ internal sealed unsafe partial class WindowsHost
     // WM_UAHDRAWMENUITEM, as Notepad++ does, and the light line Windows draws under it is painted over after non-client painting.
     private const uint BarColor = 0x2B2B2B, HotColor = 0x414141, PressedColor = 0x4D4D4D, TextColor = 0xFFFFFF, DisabledColor = 0x7A7A7A;
     /// <summary>Paints the dark menu bar; null leaves the message to the window procedure.</summary>
-    internal nint? MenuBarMessage(uint id, nuint wp, nint lp)
+    private nint? MenuBarMessage(uint id, nuint wp, nint lp)
     {
         if (menuBar == 0) return null;
         if (!darkMenus) return null;
@@ -168,14 +180,15 @@ internal sealed unsafe partial class WindowsHost
         return null;
     }
     /// <summary>For tests: the ODS_* state of the last bar entry painted dark.</summary>
-    internal uint BarItemState;
+    private uint barItemState;
+    internal override uint BarItemState => barItemState;
     private void DrawBarItem(UahDrawMenuItem* item)
     {
         var buffer = stackalloc char[256];
         var info = new MenuItemInfo { Size = (uint)sizeof(MenuItemInfo), Mask = 0x40, TypeData = buffer, Cch = 255 }; // MIIM_STRING
         if (GetMenuItemInfo(item->Menu.Menu, (uint)item->Position, 1, ref info) == 0) info.Cch = 0;
         var state = item->ItemState; // ODS_SELECTED 1, ODS_GRAYED 2, ODS_DISABLED 4, ODS_HOTLIGHT 0x40, ODS_NOACCEL 0x100
-        BarItemState = state;
+        barItemState = state;
         var dc = item->ItemDc;
         Fill(dc, item->ItemRect, (state & 1) != 0 ? PressedColor : (state & 0x40) != 0 ? HotColor : BarColor);
         // The menu font for this window's DPI: lfMenuFont of NONCLIENTMETRICSW, 224 bytes in.

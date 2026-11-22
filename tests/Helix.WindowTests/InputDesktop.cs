@@ -8,7 +8,7 @@ namespace Helix.WindowTests;
 internal static class InputDesktop
 {
     /// <summary>Whether this process's desktop is the one receiving the user's input.</summary>
-    internal static readonly bool IsCurrent = Check();
+    internal static readonly bool IsCurrent = OperatingSystem.IsWindows() && Check();
     private static readonly List<string> skipped = [];
 
     /// <summary>Records the check as skipped and returns true when this process is not on the input desktop.</summary>

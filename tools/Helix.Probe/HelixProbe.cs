@@ -50,7 +50,7 @@ public sealed partial class HelixProbe : IAsyncDisposable
             {
                 using var list = JsonDocument.Parse(await http.GetStringAsync($"http://127.0.0.1:{port}/json/list"));
                 foreach (var target in list.RootElement.EnumerateArray())
-                    if (target.GetProperty("type").GetString() == "page" && target.GetProperty("url").GetString() == "https://app.helix.local/index.html")
+                    if (target.GetProperty("type").GetString() == "page" && target.GetProperty("url").GetString() is "https://app.helix.local/index.html" or "helix://app/index.html")
                     {
                         var probe = new HelixProbe(process);
                         await probe.socket.ConnectAsync(new Uri(target.GetProperty("webSocketDebuggerUrl").GetString()!), CancellationToken.None);
@@ -156,14 +156,15 @@ public sealed partial class HelixProbe : IAsyncDisposable
         return Convert.FromBase64String(result.GetProperty("data").GetString()!);
     }
 
-    /// <summary>The app's top-level Helix window.</summary>
-    public nint WindowHandle => FindWindow((uint)Process.Id);
+    /// <summary>The app's top-level Helix window on Windows; 0 elsewhere.</summary>
+    public nint WindowHandle => OperatingSystem.IsWindows() ? FindWindow((uint)Process.Id) : 0;
 
-    /// <summary>Asks the app to close (WM_CLOSE) and waits for it to exit; kills it after the timeout.</summary>
+    /// <summary>Asks the app to close (WM_CLOSE on Windows, SIGTERM on Linux) and waits for it to exit; kills it after the timeout.</summary>
     public async Task CloseAsync(TimeSpan? timeout = null)
     {
         if (Process.HasExited) return;
-        PostMessage(WindowHandle, 0x10, 0, 0);
+        if (OperatingSystem.IsWindows()) PostMessage(WindowHandle, 0x10, 0, 0);
+        else Kill(Process.Id, 15); // SIGTERM: Helix closes its windows as on Ctrl+C.
         using var wait = new CancellationTokenSource(timeout ?? TimeSpan.FromSeconds(10));
         try { await Process.WaitForExitAsync(wait.Token); }
         catch (OperationCanceledException) { Process.Kill(); }
@@ -288,4 +289,5 @@ public sealed partial class HelixProbe : IAsyncDisposable
     [LibraryImport("user32.dll")] private static partial nint GetWindow(nint window, uint command);
     [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")] private static unsafe partial int GetClassName(nint window, char* name, int capacity);
     [LibraryImport("user32.dll", EntryPoint = "PostMessageW")] private static partial int PostMessage(nint window, uint message, nuint wParam, nint lParam);
+    [LibraryImport("libc", EntryPoint = "kill")] private static partial int Kill(int process, int signal);
 }

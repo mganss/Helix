@@ -83,6 +83,34 @@ internal static class NativeInput
     }
     [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, KeyboardInput[] inputs, int size);
 
+    /// <summary>Makes the window the foreground window. Without that, Windows silently ignores raising it (Topmost included)
+    /// while another app, such as the terminal or agent that started the tests, is in front and in use.</summary>
+    internal static void TakeForeground(nint window)
+    {
+        if (GetForegroundWindow() == window) return;
+        // Sharing the foreground thread's input state lets SetForegroundWindow through without sending any input.
+        var foreground = GetWindowThreadProcessId(GetForegroundWindow(), 0);
+        var current = GetCurrentThreadId();
+        var attached = foreground != 0 && foreground != current && AttachThreadInput(current, foreground, 1) != 0;
+        try { SetForegroundWindow(window); }
+        finally { if (attached) AttachThreadInput(current, foreground, 0); }
+        if (GetForegroundWindow() == window) return;
+        // A pressed Alt key lifts the foreground lock; it is released in this window, so no menu opens elsewhere.
+        SystemKey(0x12, down: true);
+        SetForegroundWindow(window);
+        SystemKey(0x12, down: false);
+        if (GetForegroundWindow() == window) return;
+        var title = new char[256];
+        var length = GetWindowText(GetForegroundWindow(), title, title.Length);
+        throw new InvalidOperationException($"Could not bring the test window to the front; '{new string(title, 0, length)}' keeps it.");
+    }
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern int SetForegroundWindow(nint window);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, nint process);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] private static extern int AttachThreadInput(uint attach, uint to, int on);
+    [DllImport("user32.dll", EntryPoint = "GetWindowTextW", CharSet = CharSet.Unicode)] private static extern int GetWindowText(nint window, char[] text, int capacity);
+
     private delegate int EnumProc(nint window, nint state);
     [DllImport("user32.dll")] private static extern int EnumWindows(EnumProc callback, nint state);
     [DllImport("user32.dll", EntryPoint = "GetClassNameW", CharSet = CharSet.Unicode)] private static extern int GetClassName(nint window, char[] name, int capacity);

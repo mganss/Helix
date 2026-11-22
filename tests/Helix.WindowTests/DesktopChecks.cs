@@ -19,6 +19,7 @@ internal static class DesktopChecks
         window.On("open-child", _ => NewChild("Helix child", "probe").Open(window));
         window.On("open-top", _ => NewTopLevel().Open());
         // Registered on the UI thread, so a conflict throws where AddHotKey is called.
+        if (OperatingSystem.IsLinux()) return; // The rest are Windows checks.
         window.On("hotkey-add", _ => hotKey = window.AddHotKey(HotKeys, () => Interlocked.Increment(ref hotKeyPresses)));
         window.On("hotkey-conflict", _ =>
         {
@@ -173,6 +174,7 @@ internal static class DesktopChecks
         step("Touch");
         if (!InputDesktop.Skip("touch tap and pan, pen"))
         {
+        NativeInput.TakeForeground(main);
         window.Topmost = true; // Injected touches go to whatever window is on top at that point.
         try
         {
@@ -210,6 +212,7 @@ internal static class DesktopChecks
         await Until(() => window.State == WindowState.Maximized, "Maximize");
         window.Restore();
         await Until(() => window.State == WindowState.Normal && Near(window.Bounds, new WindowBounds(120, 110, 820, 560)), "Restore");
+        if (InputDesktop.IsCurrent) NativeInput.TakeForeground(main); // Raising a background window is ignored while another app is in use.
         window.Topmost = true;
         await Until(() => (GetWindowLongPtr(main, -20) & 8) != 0, "Topmost");
         window.Topmost = false;
@@ -353,6 +356,7 @@ internal static class DesktopChecks
             throw new InvalidOperationException("Shipped browser settings differ.");
         if (!InputDesktop.Skip("context menus by real right-click"))
         {
+        NativeInput.TakeForeground(menus);
         menuWindow.Topmost = true;
         menuWindow.Activate();
         await Task.Delay(300);

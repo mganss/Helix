@@ -1,6 +1,6 @@
 # Working on this app
 
-A Windows desktop app built with [Helix](https://github.com/mganss/Helix): C# state, Razor views (`.cshtml`), and a WebView2 window. The page has no application JavaScript. HTML attributes call C# handlers, and the view renders again after each one. The full API is in the [usage guide](https://github.com/mganss/Helix/blob/main/docs/usage.md).
+A desktop app built with [Helix](https://github.com/mganss/Helix): C# state, Razor views (`.cshtml`), and a WebView2 window on Windows or a GTK and WebKitGTK window on Linux. The page has no application JavaScript. HTML attributes call C# handlers, and the view renders again after each one. The full API is in the [usage guide](https://github.com/mganss/Helix/blob/main/docs/usage.md).
 
 ## How it fits together
 
@@ -68,3 +68,5 @@ If something truly needs script (a canvas, a 60 fps drag), use a hook: `<canvas 
 ## Publish
 
 `dotnet publish -c Release -r win-x64` produces a Native AOT executable. Ship `WebView2Loader.dll` beside it. Users need the Evergreen WebView2 Runtime; if it is missing, `Run` throws `WebView2RuntimeNotFoundException`.
+
+On Linux, `dotnet publish -c Release -r linux-x64` (run on Linux) produces one executable; users need `libgtk-4-1` and `libwebkitgtk-6.0-4` (else `BrowserEngineNotFoundException`). The page is served from `helix://app/` there, so use relative URLs. No tray icons. Under Wayland, window positions, `Topmost` and `Flash` are the compositor's and `AddHotKey` throws; under X11 (and with `GDK_BACKEND=x11`) they work. The usage guide's Linux section lists the rest. `helix-probe` works the same; run it under `xvfb-run` to keep the desktop free.

@@ -7,12 +7,13 @@
 
 [![net10.0](https://img.shields.io/badge/net-10.0-brightgreen.svg)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-blue.svg)](docs/usage.md#requirements)
+[![Linux x64](https://img.shields.io/badge/Linux-x64-blue.svg)](docs/usage.md#linux)
 [![Native AOT](https://img.shields.io/badge/Native%20AOT-yes-brightgreen.svg)](#features)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A lightweight Windows desktop UI library for .NET 10. Write the UI as compiled Razor views (`.cshtml`) and plain HTML and CSS, keep the state and logic in C#, and ship a single Native AOT executable of a few MB that shows it in a WebView2 window. A minimal app is 1 MB and the workbench sample app shown below is 2 MB. 
+A lightweight desktop UI library for .NET 10 on Windows and Linux. Write the UI as compiled Razor views (`.cshtml`) and plain HTML and CSS, keep the state and logic in C#, and ship a single Native AOT executable of a few MB that shows it in a WebView2 window on Windows or a GTK and WebKitGTK window on Linux. A minimal app is 1 MB on Windows and 1.6 MB on Linux, and the workbench sample app shown below is 2 MB and 2.5 MB. 
 
-The window host is written in C# with `LibraryImport` and raw COM vtable calls: no C++, no reflection, no runtime-generated marshalling. HTML attributes call C# handlers directly, so most apps need no JavaScript at all. Helix adds no HTML, CSS or theme of its own; your views own every element.
+The window hosts are written in C# with `LibraryImport` and, for WebView2, raw COM vtable calls: no C++, no reflection, no runtime-generated marshalling. HTML attributes call C# handlers directly, so most apps need no JavaScript at all. Helix adds no HTML, CSS or theme of its own; your views own every element.
 
 Helix is designed to be easy for coding agents as well as people: the API is small and explicit, every app created from the template comes with an `AGENTS.md`, and apps can be tested headless or driven for real with `helix-probe`.
 
@@ -103,7 +104,7 @@ window.On("greet", _ => state.Greeting = $"Hello, {state.Name}.");   // the page
 window.Run();
 ```
 
-`dotnet publish MyApp -c Release -r win-x64` produces the Native AOT executable; ship `WebView2Loader.dll` beside it.
+`dotnet publish MyApp -c Release -r win-x64` produces the Native AOT executable; ship `WebView2Loader.dll` beside it. On Linux, `dotnet publish MyApp -c Release -r linux-x64` produces one executable that uses the system's GTK 4 and WebKitGTK 6.0; [Linux](docs/usage.md#linux) lists what differs there.
 
 ## Documentation
 
@@ -125,6 +126,8 @@ dotnet run --project tests/Helix.Tests
 ./scripts/window-tests.ps1
 ./scripts/publish.ps1
 ```
+
+On Linux (or in WSL), `scripts/linux/check.sh` builds, runs the managed checks and the window tests on a private Xvfb display, and publishes the samples.
 
 `publish.ps1` publishes the samples with Native AOT into `artifacts` and writes `artifacts/size-report.json`. [AGENTS.md](AGENTS.md) describes the repository layout, the full set of checks and the conventions for changes.
 

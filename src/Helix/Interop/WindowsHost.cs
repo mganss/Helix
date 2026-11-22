@@ -4,7 +4,7 @@ using Abi = Helix.Interop.WebView2Abi;
 
 namespace Helix.Interop;
 
-internal sealed unsafe partial class WindowsHost : IDisposable
+internal sealed unsafe partial class WindowsHost : WindowHost
 {
     private const string DocumentUrl = "https://app.helix.local/index.html";
     private const uint DispatchMessageId = 0x8000 + 71;
@@ -44,11 +44,12 @@ internal sealed unsafe partial class WindowsHost : IDisposable
     internal bool Resizable { get; set; } = true;
     internal bool SystemFrame { get; set; }
     internal bool StartHidden { get; set; }
-    /// <summary>The backdrop asked for, and after <see cref="Create"/> the one in effect: None where Windows refused it.</summary>
-    internal WindowBackdrop Backdrop { get; set; }
     internal int? DebuggingPort { get; set; }
-    internal string Stage { get; private set; } = "Environment creation";
-    internal nint Handle => GCHandle.ToIntPtr(root);
+    private string stage = "Environment creation";
+    internal override string Stage => stage;
+    internal override nint Handle => GCHandle.ToIntPtr(root);
+    internal override Exception Failure(int result) => result == unchecked((int)0x80070002) && stage == "Environment creation"
+        ? new WebView2RuntimeNotFoundException() : new InvalidOperationException($"WebView2 failed at {stage} (HRESULT 0x{Native.Hex(result)}).");
 
     internal WindowsHost(string html, string script, string assets, string userData, int minimumWidth, int minimumHeight, bool devTools, string? iconPath,
         delegate* unmanaged[Cdecl]<nint, char*, void> message, delegate* unmanaged[Cdecl]<nint, void> dispatch, nint state)
@@ -58,8 +59,9 @@ internal sealed unsafe partial class WindowsHost : IDisposable
         this.minimumWidth = minimumWidth; this.minimumHeight = minimumHeight;
         this.message = message; this.dispatch = dispatch; this.state = state;
     }
-    internal nint Create(string title, int width, int height, nint owner = 0)
+    internal override nint Create(string title, int width, int height, WindowHost? ownerHost)
     {
+        var owner = ownerHost is WindowsHost windows ? windows.window : 0;
         Com.Check(OleInitialize(0)); initializedCom = true; // An STA with OLE, which drag and drop needs.
         var previous = SetThreadDpiAwarenessContext(-4);
         if (dpiAwareHosts++ == 0) previousDpiContext = previous;
@@ -120,10 +122,8 @@ internal sealed unsafe partial class WindowsHost : IDisposable
         if (LinkOpening?.Invoke(uri) == false) return;
         ShellExecute(window, "open", uri, null, null, 1);
     }
-    /// <summary>Asked before a link opens outside the app; false keeps it closed.</summary>
-    internal Func<string, bool>? LinkOpening { get; set; }
     /// <summary>The browser settings in effect, read back from WebView2 (for tests).</summary>
-    internal (bool Autofill, bool PasswordSaving, bool ContextMenus, bool DevTools) ReadSettings()
+    internal override (bool Autofill, bool PasswordSaving, bool ContextMenus, bool DevTools) ReadSettings()
     {
         var settings = Com.GetPointer(web, Abi.WebView.get_Settings);
         var settings4 = Com.Query(settings, Abi.Settings4.Iid);
@@ -134,7 +134,7 @@ internal sealed unsafe partial class WindowsHost : IDisposable
         }
         finally { Com.Release(ref settings4); Com.Release(ref settings); }
     }
-    internal void SetBackground(uint argb)
+    internal override void SetBackground(uint argb)
     {
         backgroundArgb = argb | 0xFF000000;
         var brush = CreateSolidBrush(((argb >> 16) & 255) | (argb & 0xFF00) | ((argb & 255) << 16));
@@ -142,7 +142,7 @@ internal sealed unsafe partial class WindowsHost : IDisposable
         if (backgroundBrush != 0) DeleteObject(backgroundBrush);
         backgroundBrush = brush;
     }
-    internal int Run()
+    internal override int Run()
     {
         try { Start(); } catch (Exception exception) { OnError(exception); }
         while (openTopLevel > 0)
@@ -166,7 +166,7 @@ internal sealed unsafe partial class WindowsHost : IDisposable
             RestoreBrowserArguments();
             if (disposed) return;
             Com.Check(status); environment = Com.Query(value, Abi.Environment3.Iid);
-            Stage = "Composition controller creation";
+            stage = "Composition controller creation";
             using var completed = new ComCallback(Abi.CreateCoreWebView2CompositionControllerCompletedHandler.Iid, (int hr, nint value) =>
             {
                 if (disposed) return;
@@ -225,11 +225,11 @@ internal sealed unsafe partial class WindowsHost : IDisposable
     }
     private void Configure()
     {
-        Stage = "Controller interfaces";
+        stage = "Controller interfaces";
         web = Com.GetPointer(controller, Abi.Controller.get_CoreWebView2);
         SetWebBackground();
         if (zoom != 1) ApplyZoom();
-        Stage = "WebView2 non-client settings";
+        stage = "WebView2 non-client settings";
         var settings = Com.GetPointer(web, Abi.WebView.get_Settings);
         try
         {
@@ -323,39 +323,34 @@ internal sealed unsafe partial class WindowsHost : IDisposable
             if (Com.GetInt(args, Abi.NavigationCompletedEventArgs.get_IsSuccess) == 0)
             {
                 var error = Com.GetInt(args, Abi.NavigationCompletedEventArgs.get_WebErrorStatus);
-                if (error != 14) { Stage = $"Document navigation, WebErrorStatus={error}"; Fail(unchecked((int)0x80004005)); }
+                if (error != 14) { stage = $"Document navigation, WebErrorStatus={error}"; Fail(unchecked((int)0x80004005)); }
                 return;
             }
             Trace("Navigation succeeded"); WindowState(); ClientSize();
             if (!StartHidden) ShowWindow(window, initialShow);
             Com.Check(Com.SetInt(controller, Abi.Controller.MoveFocus, 1));
         });
-        Stage = "Bridge registration";
+        stage = "Bridge registration";
         using var registered = new ComCallback(Abi.AddScriptToExecuteOnDocumentCreatedCompletedHandler.Iid, (int hr, nint _) =>
         {
             if (disposed) return;
-            Com.Check(hr); Stage = "Document navigation"; Com.Check(Com.String(web, Abi.WebView.Navigate, DocumentUrl));
+            Com.Check(hr); stage = "Document navigation"; Com.Check(Com.String(web, Abi.WebView.Navigate, DocumentUrl));
         }, OnError);
         Com.Check(Com.StringCallback(web, Abi.WebView.AddScriptToExecuteOnDocumentCreated, script, registered.Pointer));
         Resize(); Com.Check(Com.SetInt(controller, Abi.Controller.put_IsVisible, 1));
     }
     private const string Origin = "https://app.helix.local/";
-    /// <summary>Answers requests below the app origin other than the document, given the request's event arguments and the
-    /// decoded path after the origin, by calling <see cref="Respond(nint, ResourceResponse)"/> now or after <see cref="Defer"/>.
-    /// False means not handled, and the asset folder is tried next. Set before the window starts.</summary>
-    internal Func<nint, string, bool>? Resources { get; set; }
-    internal void Respond(nint args, ResourceResponse response)
+    internal override void Respond(nint args, ResourceResponse response)
     {
         if (disposed || closed) return;
         Respond(args, response.Content.ToArray(), response.StatusCode, response.ContentType, response.CacheControl);
     }
-    /// <summary>Keeps a request open after the event returns; returns the deferral to pass to <see cref="Complete"/>.</summary>
-    internal static nint Defer(nint args)
+    internal override nint DeferRequest(nint args)
     {
         Com.AddRef(args);
         return Com.GetPointer(args, Abi.WebResourceRequestedEventArgs.GetDeferral);
     }
-    internal static void Complete(nint args, nint deferral)
+    internal override void CompleteRequest(nint args, nint deferral)
     {
         Com.Call(deferral, Abi.Deferral.Complete);
         Com.Release(ref deferral);
@@ -380,20 +375,6 @@ internal sealed unsafe partial class WindowsHost : IDisposable
             return;
         }
         Respond(args, stream, 200, ResourceResponse.ContentTypeFor(file), "no-cache");
-    }
-    /// <summary>The percent-decoded path after the origin, without query or fragment.</summary>
-    internal static string RequestPath(ReadOnlySpan<char> rest)
-    {
-        var end = rest.IndexOfAny('?', '#');
-        if (end >= 0) rest = rest[..end];
-        if (!rest.Contains('%')) return rest.ToString();
-        var bytes = new List<byte>(rest.Length);
-        for (var i = 0; i < rest.Length; i++)
-        {
-            if (rest[i] == '%' && i + 2 < rest.Length && byte.TryParse(rest.Slice(i + 1, 2), System.Globalization.NumberStyles.HexNumber, null, out var value)) { bytes.Add(value); i += 2; }
-            else bytes.AddRange(System.Text.Encoding.UTF8.GetBytes(rest.Slice(i, 1).ToString()));
-        }
-        return System.Text.Encoding.UTF8.GetString(bytes.ToArray());
     }
     private void Respond(nint args, nint stream, int status, string contentType, string cacheControl)
     {
@@ -495,9 +476,9 @@ internal sealed unsafe partial class WindowsHost : IDisposable
         lastWindowState = name; lastWindowActive = active;
         Post("{\"kind\":\"window\",\"state\":\"" + name + "\",\"active\":" + (active ? "true" : "false") + "}");
     }
-    internal int Post(string json) => closed || disposed ? 0 : web != 0 ? Com.String(web, Abi.WebView.PostWebMessageAsJson, json) : unchecked((int)0x8000000A);
-    internal void Dispatch() => PostMessage(window, DispatchMessageId, 0, 0);
-    internal void Command(int command)
+    internal override int Post(string json) => closed || disposed ? 0 : web != 0 ? Com.String(web, Abi.WebView.PostWebMessageAsJson, json) : unchecked((int)0x8000000A);
+    internal override void Dispatch() => PostMessage(window, DispatchMessageId, 0, 0);
+    internal override void Command(int command)
     {
         if (closed || disposed) return;
         if (command == 3) { PostMessage(window, 0x10, 0, 0); return; }
@@ -524,7 +505,7 @@ internal sealed unsafe partial class WindowsHost : IDisposable
         try { fixed (char* value = text + "\r\n") WriteFile(file, value, (uint)((text.Length + 2) * sizeof(char)), out _, 0); }
         finally { CloseHandle(file); }
     }
-    internal void Execute(string code, delegate* unmanaged[Cdecl]<nint, int, char*, void> callback, nint callbackState)
+    internal override void Execute(string code, delegate* unmanaged[Cdecl]<nint, int, char*, void> callback, nint callbackState)
     {
         var call = new ScriptCall(callback, callbackState);
         if (closed || disposed || web == 0) { call.Complete(Abort, ""); return; }
@@ -544,7 +525,7 @@ internal sealed unsafe partial class WindowsHost : IDisposable
             fixed (char* text = value) callback(state, hr, text);
         }
     }
-    public void Dispose()
+    public override void Dispose()
     {
         if (disposed) return;
         disposed = true;

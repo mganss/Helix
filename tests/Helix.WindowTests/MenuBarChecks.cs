@@ -85,6 +85,7 @@ internal static class MenuBarChecks
 
             if (!InputDesktop.Skip("menu bar shortcuts, Alt, F10 and access keys"))
             {
+                NativeInput.TakeForeground(hwnd);
                 bar.Topmost = true;
                 bar.Activate();
                 await Task.Delay(300);

@@ -1,6 +1,10 @@
 (() => {
   'use strict';
-  if (window !== window.top || location.href !== 'https://app.helix.local/index.html') return;
+  // The host's message channel: WebView2's, or the one the Linux host defines before this script runs.
+  const host = window.chrome?.webview ? {document: 'https://app.helix.local/index.html', post: m => chrome.webview.postMessage(m),
+    postFiles: (m, files) => chrome.webview.postMessageWithAdditionalObjects(m, files), listen: f => chrome.webview.addEventListener('message', e => f(e.data))}
+    : window.__helixHost;
+  if (!host || window !== window.top || location.href !== host.document) return;
   const hooks = new Map();
   let api = null, mountHooks = null;
   const notReady = () => Promise.reject(new Error('Helix is not ready; call it after DOMContentLoaded.'));
@@ -56,7 +60,7 @@
     pending.set(id, {resolve, reject});
     const message = {id, kind, name, value, event, revision};
     // Attached File objects reach the host, which reads their real paths.
-    if (files?.length) chrome.webview.postMessageWithAdditionalObjects(message, files); else chrome.webview.postMessage(message);
+    if (files?.length) host.postFiles(message, files); else host.post(message);
   });
   // Diagnostics: each mistake is listed and reported once (the key matches HelixDiagnostic.Key), at most 200 of them.
   const diagnostics = [], reported = new Set();
@@ -72,17 +76,17 @@
   };
   const diagnose = (code, message, el, action = null) => {
     const d = {code, severity: code === 'unknown-action' ? 'error' : 'warning', message, action, region: null, element: el?.id || null};
-    if (record(d)) chrome.webview.postMessage({id: 0, kind: 'diagnostic', name: '', value: d, event: null, revision});
+    if (record(d)) host.post({id: 0, kind: 'diagnostic', name: '', value: d, event: null, revision});
   };
   // Tracing: the host marks the render and effects messages it measures, and the page reports its own time for them.
   const traced = [];
   const reportTime = (key, id, started) =>
-    chrome.webview.postMessage({id: 0, kind: 'trace', name: '', value: {[key]: id, time: performance.now() - started}, event: null, revision});
+    host.post({id: 0, kind: 'trace', name: '', value: {[key]: id, time: performance.now() - started}, event: null, revision});
   api = {request, diagnostics: () => diagnostics.map(d => ({...d})), trace: () => traced.map(e => ({...e})),
-    startTrace: () => { chrome.webview.postMessage({id: 0, kind: 'trace', name: '', value: {start: true}, event: null, revision}); return Promise.resolve(); }};
+    startTrace: () => { host.post({id: 0, kind: 'trace', name: '', value: {start: true}, event: null, revision}); return Promise.resolve(); }};
   // Uncaught page errors reach the C# UnhandledException event (capped so a failing animation loop cannot flood it).
   const forward = (message, stack) => {
-    if (++errors <= 50) chrome.webview.postMessage({id: 0, kind: 'error', name: '', value: {message: String(message), stack: stack ? String(stack) : null}});
+    if (++errors <= 50) host.post({id: 0, kind: 'error', name: '', value: {message: String(message), stack: stack ? String(stack) : null}});
   };
   window.addEventListener('error', e => forward(e.message, e.error?.stack));
   window.addEventListener('unhandledrejection', e => { if (!e.reason?.fromHost) forward(e.reason?.message ?? e.reason, e.reason?.stack); });
@@ -465,7 +469,7 @@
       const key = next.first + ':' + next.count;
       if (requested.get(list) === key) continue;
       requested.set(list, key);
-      chrome.webview.postMessage({id: 0, kind: 'viewport', name: list.dataset.region, value: next, event: null, revision});
+      host.post({id: 0, kind: 'viewport', name: list.dataset.region, value: next, event: null, revision});
     }
   };
   const scheduleVirtual = () => { if (!virtualFrame) virtualFrame = requestAnimationFrame(checkVirtual); };
@@ -573,7 +577,7 @@
       console[level] = (...args) => {
         original.apply(console, args);
         const text = args.map(a => typeof a === 'string' ? a : a instanceof Error ? a.stack || a.message : (() => { try { return JSON.stringify(a); } catch { return String(a); } })()).join(' ');
-        chrome.webview.postMessage({id: 0, kind: 'console', name: '', value: {level, text: text.slice(0, 10000)}, event: null, revision});
+        host.post({id: 0, kind: 'console', name: '', value: {level, text: text.slice(0, 10000)}, event: null, revision});
       };
     }
   };
@@ -598,8 +602,7 @@
     window.dispatchEvent(new Event('helixrender'));
   };
 
-  chrome.webview.addEventListener('message', e => {
-    const m = e.data;
+  host.listen(m => {
     const started = m.trace ? performance.now() : 0;
     if (m.kind === 'render') {
       revision = m.revision;

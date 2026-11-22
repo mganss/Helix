@@ -78,10 +78,11 @@ public sealed record SystemTheme(bool IsDark, string AccentColor, bool HighContr
 {
     public string Name => IsDark ? "dark" : "light";
     /// <summary>The theme now. Views can read it while rendering, e.g. <c>data-bs-theme="@SystemTheme.Current.Name"</c>.</summary>
-    public static SystemTheme Current { get; private set; } = ShellNative.ReadTheme();
+    public static SystemTheme Current { get; private set; } = Read();
+    private static SystemTheme Read() => OperatingSystem.IsLinux() ? Interop.Linux.LinuxDesktop.ReadTheme() : ShellNative.ReadTheme();
     internal static bool Refresh()
     {
-        var theme = ShellNative.ReadTheme();
+        var theme = Read();
         if (theme == Current) return false;
         Current = theme;
         return true;
@@ -91,17 +92,38 @@ public sealed record SystemTheme(bool IsDark, string AccentColor, bool HighContr
 public static class Shell
 {
     /// <summary>Opens a URL, document or folder with its default application. Validate targets that come from users or the page.</summary>
-    public static void Open(string target) => ShellExecute(0, "open", target, null, null, 1);
-    /// <summary>Opens Explorer with the file or folder selected.</summary>
-    public static void ShowInFolder(string path) => ShellExecute(0, "open", "explorer.exe", "/select,\"" + Path.GetFullPath(path) + "\"", null, 1);
+    public static void Open(string target)
+    {
+        if (OperatingSystem.IsLinux()) Interop.Linux.LinuxShell.Open(target);
+        else ShellExecute(0, "open", target, null, null, 1);
+    }
+    /// <summary>Opens Explorer (on Linux the file manager) with the file or folder selected.</summary>
+    public static void ShowInFolder(string path)
+    {
+        if (OperatingSystem.IsLinux()) Interop.Linux.LinuxShell.ShowInFolder(path);
+        else ShellExecute(0, "open", "explorer.exe", "/select,\"" + Path.GetFullPath(path) + "\"", null, 1);
+    }
     /// <summary>Moves a file or folder to the Recycle Bin, without asking. Throws <see cref="FileNotFoundException"/> when it does not
     /// exist and <see cref="IOException"/> when it cannot be recycled (it is then left in place, never deleted permanently).</summary>
-    public static void MoveToTrash(string path) => ShellIntegration.MoveToTrash(path);
+    public static void MoveToTrash(string path)
+    {
+        if (OperatingSystem.IsLinux()) Interop.Linux.LinuxShell.MoveToTrash(path);
+        else ShellIntegration.MoveToTrash(path);
+    }
     /// <summary>Makes links such as <c>myapp:open?id=7</c> start this executable for the current user, with the link as its only
-    /// argument. With <see cref="SingleInstance.Claim"/>, a link opened while the app runs reaches <see cref="DesktopWindow.SecondInstance"/>.</summary>
-    public static void RegisterProtocol(string scheme) => ShellIntegration.RegisterProtocol(scheme);
+    /// argument. With <see cref="SingleInstance.Claim"/>, a link opened while the app runs reaches <see cref="DesktopWindow.SecondInstance"/>.
+    /// On Linux this writes a .desktop file for the scheme and makes it the default handler.</summary>
+    public static void RegisterProtocol(string scheme)
+    {
+        if (OperatingSystem.IsLinux()) Interop.Linux.LinuxShell.RegisterProtocol(scheme);
+        else ShellIntegration.RegisterProtocol(scheme);
+    }
     /// <summary>Removes the current user's registration of <paramref name="scheme"/>, for uninstallers.</summary>
-    public static void UnregisterProtocol(string scheme) => ShellIntegration.UnregisterProtocol(scheme);
+    public static void UnregisterProtocol(string scheme)
+    {
+        if (OperatingSystem.IsLinux()) Interop.Linux.LinuxShell.UnregisterProtocol(scheme);
+        else ShellIntegration.UnregisterProtocol(scheme);
+    }
 }
 
 /// <summary>Starting the app when the user signs in to Windows, through the current user's <c>Run</c> key, named after the executable.</summary>
@@ -111,11 +133,21 @@ public static class Startup
     /// executable moved. Setting true keeps the arguments of an earlier <see cref="Enable"/> and undoes Task Manager's Disable.</summary>
     public static bool Enabled
     {
-        get => ShellIntegration.StartupEnabled;
-        set { if (value) ShellIntegration.EnableStartup(null, keepArguments: true); else ShellIntegration.DisableStartup(); }
+        get => OperatingSystem.IsLinux() ? Interop.Linux.LinuxShell.StartupEnabled : ShellIntegration.StartupEnabled;
+        set
+        {
+            if (OperatingSystem.IsLinux()) { if (value) Interop.Linux.LinuxShell.EnableStartup(null, keepArguments: true); else Interop.Linux.LinuxShell.DisableStartup(); }
+            else if (value) ShellIntegration.EnableStartup(null, keepArguments: true);
+            else ShellIntegration.DisableStartup();
+        }
     }
-    /// <summary>Starts this executable at sign-in with <paramref name="arguments"/>, such as <c>"--minimized"</c>.</summary>
-    public static void Enable(string arguments) => ShellIntegration.EnableStartup(arguments, keepArguments: false);
+    /// <summary>Starts this executable at sign-in with <paramref name="arguments"/>, such as <c>"--minimized"</c>. On Linux this is
+    /// an autostart .desktop file.</summary>
+    public static void Enable(string arguments)
+    {
+        if (OperatingSystem.IsLinux()) Interop.Linux.LinuxShell.EnableStartup(arguments, keepArguments: false);
+        else ShellIntegration.EnableStartup(arguments, keepArguments: false);
+    }
 }
 
 public enum PowerChange
@@ -146,17 +178,19 @@ public static unsafe class Desktop
     {
         get
         {
+            if (OperatingSystem.IsLinux()) return Interop.Linux.LinuxDesktop.IdleTime;
             var info = new LastInputInfo { Size = (uint)sizeof(LastInputInfo) };
             return GetLastInputInfo(ref info) == 0 ? TimeSpan.Zero : TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - info.Time));
         }
     }
     /// <summary>Whether the computer runs on battery now. <see cref="DesktopWindow.PowerChanged"/> reports changes.</summary>
-    public static bool OnBattery => GetSystemPowerStatus(out var status) != 0 && status.AcLineStatus == 0;
+    public static bool OnBattery => OperatingSystem.IsLinux() ? Interop.Linux.LinuxDesktop.OnBattery : GetSystemPowerStatus(out var status) != 0 && status.AcLineStatus == 0;
     /// <summary>Keeps the computer from sleeping while idle until the result is disposed or the app exits, as for a download.
     /// <paramref name="keepDisplayOn"/> also keeps the screen on, as for a presentation. <c>powercfg /requests</c> shows <paramref name="reason"/>.</summary>
     public static IDisposable PreventSleep(string reason, bool keepDisplayOn = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(reason);
+        if (OperatingSystem.IsLinux()) return new Interop.Linux.LinuxDesktop.SleepInhibitor(reason, keepDisplayOn);
         return new ShellIntegration.PowerRequest(reason, keepDisplayOn);
     }
 }
@@ -177,7 +211,7 @@ public static class SingleInstance
         // The first instance may still be starting; wait briefly for its window.
         for (var attempt = 0; attempt < 50; attempt++)
         {
-            if (ShellNative.Forward(id, args ?? [])) return false;
+            if (OperatingSystem.IsLinux() ? Interop.Linux.LinuxShell.Forward(id, args ?? []) : ShellNative.Forward(id, args ?? [])) return false;
             Thread.Sleep(100);
         }
         return false;
@@ -188,10 +222,17 @@ internal static class AppIdentity
 {
     internal static string Resolve(string? appId)
     {
-        var id = appId ?? Path.GetFileNameWithoutExtension(Environment.ProcessPath) ?? "Helix";
-        foreach (var invalid in Path.GetInvalidFileNameChars()) id = id.Replace(invalid, '_');
+        var id = SafeName(appId ?? Path.GetFileNameWithoutExtension(Environment.ProcessPath) ?? "Helix");
         id = id.Trim().TrimEnd('.');
         return id.Length == 0 ? "Helix" : id;
+    }
+    /// <summary>The name with the characters Windows refuses in file names replaced, on every platform, so an app's folders
+    /// and files are named the same everywhere.</summary>
+    internal static string SafeName(string name)
+    {
+        var chars = name.ToCharArray();
+        for (var i = 0; i < chars.Length; i++) if (chars[i] < ' ' || chars[i] is '"' or '<' or '>' or '|' or ':' or '*' or '?' or '\\' or '/') chars[i] = '_';
+        return new string(chars);
     }
 }
 

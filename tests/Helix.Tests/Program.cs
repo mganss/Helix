@@ -36,9 +36,10 @@ Check(text == "true", "A string binding must accept a checkbox's boolean value."
 Check(flag == true, "A bool binding must receive the checkbox state.");
 Check(renders >= 1 && renders <= 2, "Binds render, and back-to-back renders coalesce.");
 Check(reported.Count == 1 && reported[0] is HelixScriptException { ScriptStack: "at x" }, "Unbound fields are ignored; page errors are reported once.");
-Check(new WindowOptions { AppId = "a:b/c" }.ResolveUserDataDirectory().EndsWith(Path.Combine("a_b_c", "WebView2"), StringComparison.Ordinal), "AppId must be made a valid folder name.");
+var profile = OperatingSystem.IsLinux() ? "WebKit" : "WebView2";
+Check(new WindowOptions { AppId = "a:b/c" }.ResolveUserDataDirectory().EndsWith(Path.Combine("a_b_c", profile), StringComparison.Ordinal), "AppId must be made a valid folder name.");
 Check(new WindowOptions { Title = "x:y" }.ResolveUserDataDirectory() == new WindowOptions().ResolveUserDataDirectory(), "The profile folder must not depend on the title.");
-Check(new WindowOptions { AppId = "p", RemoteDebuggingPort = 9333 }.ResolveUserDataDirectory().EndsWith(Path.Combine("p", "WebView2-Debug"), StringComparison.Ordinal)
+Check(new WindowOptions { AppId = "p", RemoteDebuggingPort = 9333 }.ResolveUserDataDirectory().EndsWith(Path.Combine("p", profile + "-Debug"), StringComparison.Ordinal)
     && new WindowOptions { AppId = "p", RemoteDebuggingPort = 9333, UserDataDirectory = "x" }.ResolveUserDataDirectory().EndsWith('x'),
     "A debugging port uses its own profile unless one is set explicitly.");
 // Declarative events: data-value-* values and event details reach typed handlers; form submits use the same handlers.
@@ -437,19 +438,22 @@ traceSession.Invoke("focus");
 Check(traceLog.Count == tracedCount && traced.TraceState == (issuedTraces, false), "After unsubscribing, nothing more is traced or held.");
 
 // A missing WebView2 runtime is reported by name. An empty browser folder makes the loader find no runtime.
-Exception? missing = null;
-var empty = Directory.CreateTempSubdirectory("helix-no-runtime").FullName;
-Environment.SetEnvironmentVariable("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", empty);
-var sta = new Thread(() =>
+if (OperatingSystem.IsWindows())
 {
-    try { new DesktopWindow(new WindowOptions { AppId = "Helix.Tests.NoRuntime" }, () => Task.FromResult("<p>x</p>")).Run(); }
-    catch (Exception e) { missing = e; }
-});
-if (OperatingSystem.IsWindows()) sta.SetApartmentState(ApartmentState.STA);
-sta.Start();
-sta.Join(TimeSpan.FromSeconds(30));
-Environment.SetEnvironmentVariable("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", null);
-Check(missing is WebView2RuntimeNotFoundException, "A missing runtime must throw WebView2RuntimeNotFoundException, was: " + missing);
+    Exception? missing = null;
+    var empty = Directory.CreateTempSubdirectory("helix-no-runtime").FullName;
+    Environment.SetEnvironmentVariable("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", empty);
+    var sta = new Thread(() =>
+    {
+        try { new DesktopWindow(new WindowOptions { AppId = "Helix.Tests.NoRuntime" }, () => Task.FromResult("<p>x</p>")).Run(); }
+        catch (Exception e) { missing = e; }
+    });
+    sta.SetApartmentState(ApartmentState.STA);
+    sta.Start();
+    sta.Join(TimeSpan.FromSeconds(30));
+    Environment.SetEnvironmentVariable("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", null);
+    Check(missing is WebView2RuntimeNotFoundException and BrowserEngineNotFoundException, "A missing runtime must throw WebView2RuntimeNotFoundException, was: " + missing);
+}
 
 // Desktop services that need no window.
 var theme = SystemTheme.Current;
@@ -475,7 +479,8 @@ foreach (var bad in new[] { "", "ctrl+", "hyper+k", "ctrl+F25", "ctrl+F0", "ctrl
     catch (ArgumentException) { checks++; }
 }
 Check(ShellNative.BadgeText(7) == "7" && ShellNative.BadgeText(99) == "99" && ShellNative.BadgeText(100) == "99+", "Badges above 99 must read 99+.");
-foreach (var (badgeText, size) in new[] { ("7", 16), ("42", 16), ("99+", 16), ("7", 32) })
+// Drawn with GDI, so on Windows only; Linux docks draw their own counts.
+foreach (var (badgeText, size) in OperatingSystem.IsWindows() ? new[] { ("7", 16), ("42", 16), ("99+", 16), ("7", 32) } : [])
 {
     // A circle in the accent colour (#0078D4 takes white text): transparent corners, an opaque middle, some white ink.
     var pixels = ShellNative.DrawBadge(badgeText, size, 0x0078D4);
@@ -488,7 +493,7 @@ foreach (var (badgeText, size) in new[] { ("7", 16), ("42", 16), ("99+", 16), ("
     Check(icon != 0, $"Badge '{badgeText}' must become an icon.");
     Helix.Interop.Win32.DestroyIcon(icon);
 }
-Check(ShellNative.DrawBadge("7", 16, 0xFFD700).Any(p => p >> 24 == 255 && (p & 0xFFFFFF) == 0), "A light accent must take black text.");
+if (OperatingSystem.IsWindows()) Check(ShellNative.DrawBadge("7", 16, 0xFFD700).Any(p => p >> 24 == 255 && (p & 0xFFFFFF) == 0), "A light accent must take black text.");
 // Tray icons: the smallest image at least the wanted size, else the largest, then the most colours; 0 in the directory means 256.
 static byte[] IconDirectory(params (int Width, int Bits)[] images)
 {
@@ -512,13 +517,14 @@ foreach (var bad in new[] { [], [0, 0, 2, 0, 1, 0], IconDirectory((16, 32))[..10
     catch (ArgumentException) { checks++; }
 }
 InteropChecks.Run(Check);
-NotificationChecks.Run(Check);
+LinuxChecks.Run(Check);
+if (OperatingSystem.IsWindows()) NotificationChecks.Run(Check); // Toast XML and registration
 PowerChecks.Run(Check);
 PrintChecks.Run(Check);
 FindChecks.Run(Check);
 MenuChecks.Run(Check);
-DragChecks.Run(Check);
-ClipboardChecks.Run(Check);
+if (OperatingSystem.IsWindows()) DragChecks.Run(Check); // OLE data objects
+if (OperatingSystem.IsWindows()) ClipboardChecks.Run(Check); // CF_HTML
 if (OperatingSystem.IsWindows()) ShellChecks.Run(Check);
 // Hot reload: an edited view is a new type marked with its original; it renders in place of every earlier version, with the
 // same field values, including those of an intermediate base class.

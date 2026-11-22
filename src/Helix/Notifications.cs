@@ -58,7 +58,10 @@ public static class Notifications
     /// <summary>Removes the app's notifications and what showing them registered with Windows: its name and icon, and the
     /// activator that starts the app when a notification is clicked after it exited. For uninstallers; pass the
     /// <see cref="WindowOptions.AppId"/> the app uses.</summary>
-    public static void Unregister(string? appId = null) => ToastNative.Unregister(appId);
+    public static void Unregister(string? appId = null)
+    {
+        if (!OperatingSystem.IsLinux()) ToastNative.Unregister(appId); // Linux registers nothing for notifications.
+    }
 }
 
 // The toast XML. Arguments carry the button id beside the app's own arguments, percent-encoded so neither can split the other.

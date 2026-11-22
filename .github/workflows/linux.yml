@@ -1,0 +1,32 @@
+# Builds and checks the Linux host on the oldest supported Ubuntu, so the published binaries' glibc and the WebKitGTK and GTK
+# versions the code calls are the minimums the docs state. Windows is verified locally with the scripts in AGENTS.md.
+name: Linux
+on:
+  push:
+  pull_request:
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev gir1.2-glib-2.0-dev clang zlib1g-dev xvfb xauth libxtst6 openbox
+      - name: Build
+        run: dotnet build Helix.sln -c Debug --nologo
+      - name: Managed checks
+        run: dotnet run --project tests/Helix.Tests --no-build
+      # The generated signatures are checked against the development distribution's GIR files (scripts/linux/check.sh);
+      # older GIR files may name parameters differently without changing the ABI.
+      - name: Window tests
+        run: scripts/linux/window-tests.sh
+      - name: Native AOT publish
+        run: scripts/linux/publish.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-size-report
+          path: artifacts/linux/size-report.json

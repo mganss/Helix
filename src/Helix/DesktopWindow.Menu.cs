@@ -7,8 +7,7 @@ public sealed partial class DesktopWindow
 {
     private IReadOnlyList<MenuItem>? menu;
     // Set by the first assignment, so windows without a bar leave the menu bar code to the trimmer.
-    private Action<WindowsHost>? applyMenu;
-    private Func<uint, nuint, nint, nint?>? menuMessages;
+    private Action<WindowHost>? applyMenu;
 
     /// <summary>The menu bar under the title bar of a window with <see cref="WindowOptions.SystemFrame"/>; null or empty removes it.
     /// Assigning replaces the whole bar. Windows provides Alt, F10, <c>&amp;</c> access keys and arrow keys; each entry's
@@ -24,7 +23,6 @@ public sealed partial class DesktopWindow
             if (value is not null) CheckShortcuts(value);
             menu = value;
             applyMenu ??= host => host.SetMenuBar(menu);
-            menuMessages ??= MenuMessage;
             if (handle != 0) OnHost(host => host.SetMenuBar(value));
         }
     }
@@ -39,15 +37,6 @@ public sealed partial class DesktopWindow
             if (item.Shortcut is { } keys) ParseHotKey(keys);
             if (item.Items is { } children) CheckShortcuts(children);
         }
-    }
-    private nint? MenuMessage(uint id, nuint wp, nint lp)
-    {
-        if (id == 0x111 && lp == 0 && wp >> 16 == 0 && Host.BarCommand((int)(wp & 0xFFFF)) is { } command) // WM_COMMAND from the menu bar
-        {
-            RunEvent(() => MenuItemClicked?.Invoke(command));
-            return 0;
-        }
-        return id is 0x91 or 0x92 or 0x85 or 0x86 ? Host.MenuBarMessage(id, wp, lp) : null; // Menu bar and non-client painting
     }
     internal Task ChooseMenuItemForTest(string id) => EventForTest(() => MenuItemClicked?.Invoke(id));
     /// <summary>For tests: draws the window's menus as in dark or light mode, whatever the Windows theme.</summary>

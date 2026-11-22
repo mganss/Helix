@@ -44,7 +44,7 @@ internal static class TraceChecks
         window.Trace -= Add;
         await Until(() => window.TraceState.Buffered ? null : "", "An empty page buffer");
         var issued = window.TraceState.Invocations;
-        await script("window.trFlags = []; chrome.webview.addEventListener('message', e => trFlags.push(e.data.kind + ':' + !!e.data.trace))");
+        await script("window.trFlags = []; const listen = window.chrome?.webview ? f => chrome.webview.addEventListener('message', e => f(e.data)) : window.__helixHost.listen; listen(m => trFlags.push(m.kind + ':' + !!m.trace))");
         await script("window.trDone = false; helix.invoke('tr-fast').then(() => trDone = true)");
         await waitFor("trDone", "true");
         await expect("trFlags.filter(f => f.endsWith(':true')).length + '|' + trFlags.includes('region:false') + '|' + trFlags.includes('effects:false')", "\"0|true|true\"");

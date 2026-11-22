@@ -5,7 +5,7 @@ using Helix.Interop;
 namespace Helix;
 
 // Runtime window control, secondary windows, native dialogs and menus, tray, taskbar and theme.
-public sealed partial class DesktopWindow
+public sealed partial class DesktopWindow : IWindowEvents
 {
     private string title = "";
     private bool topmost;
@@ -14,13 +14,13 @@ public sealed partial class DesktopWindow
     private (int Count, string? File, string Description) badge = (0, null, "");
     private bool owned;
     private SystemTheme? appliedTheme;
-    private readonly List<Action<WindowsHost>> beforeCreate = [];
+    private readonly List<Action<WindowHost>> beforeCreate = [];
     private readonly TaskCompletionSource closedCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private GCHandle self;
     private bool cleanedUp, topLevel;
     private string? instanceId;
     private UiContext? context;
-    private WindowsHost Host => Native.Get(handle);
+    private WindowHost Host => Native.Get(handle);
 
     /// <summary>Raised when the window is about to close (close button, Alt+F4, taskbar, <see cref="CloseAsync"/>, and after
     /// <see cref="SessionEnding"/>, when <see cref="WindowClosingEventArgs.Cancel"/> is ignored).</summary>
@@ -61,19 +61,18 @@ public sealed partial class DesktopWindow
     private double zoom = 1;
     /// <summary>The <see cref="WindowOptions.Backdrop"/> in effect once the window exists: None where Windows has no backdrops.</summary>
     public WindowBackdrop Backdrop => handle == 0 ? WindowBackdrop.None : Host.Backdrop;
-    public WindowState State => handle == 0 ? WindowState.Normal
-        : Win32.IsIconic(Host.Window) != 0 ? WindowState.Minimized : Win32.IsZoomed(Host.Window) != 0 ? WindowState.Maximized : WindowState.Normal;
-    public bool IsVisible => handle != 0 && Win32.IsWindowVisible(Host.Window) != 0;
+    public WindowState State => handle == 0 ? WindowState.Normal : Host.State;
+    public bool IsVisible => handle != 0 && Host.IsVisible;
     /// <summary>The outer bounds in device-independent pixels.</summary>
     public WindowBounds Bounds => handle == 0 ? new(0, 0, options.Width, options.Height) : Host.GetBounds();
     public void SetBounds(WindowBounds bounds) => OnHost(host => host.SetBounds(bounds));
     /// <summary>Centers the window on its monitor's work area.</summary>
     public void Center() => OnHost(host => host.Center());
-    public void Show() => OnHost(host => host.Show(5));
-    public void Hide() => OnHost(host => host.Show(0));
-    public void Minimize() => OnHost(host => host.Show(6));
-    public void Maximize() { if (options.Resizable) OnHost(host => host.Show(3)); }
-    public void Restore() => OnHost(host => host.Show(9));
+    public void Show() => OnHost(host => host.Show(WindowHost.ShowNormal));
+    public void Hide() => OnHost(host => host.Show(WindowHost.ShowHide));
+    public void Minimize() => OnHost(host => host.Show(WindowHost.ShowMinimized));
+    public void Maximize() { if (options.Resizable) OnHost(host => host.Show(WindowHost.ShowMaximized)); }
+    public void Restore() => OnHost(host => host.Show(WindowHost.ShowRestore));
     /// <summary>Shows, restores and brings the window to the foreground.</summary>
     public void Activate() => OnHost(host => host.Activate());
 
@@ -102,10 +101,10 @@ public sealed partial class DesktopWindow
             throw new InvalidOperationException("Open a window on its running owner's UI thread, for example inside one of the owner's actions.");
         Begin();
         owned = owner is not null;
-        try { CreateNative(owner?.Host.Window ?? 0); }
+        try { CreateNative(owner?.Host); }
         catch { Cleanup(); throw; }
         Host.Destroyed = Cleanup;
-        if (modal) { Host.ModalOwner = owner!.Host.Window; owner.Host.Enable(false); }
+        if (modal) Host.BeginModal(owner!.Host);
         Host.Open();
     }
 
@@ -128,13 +127,14 @@ public sealed partial class DesktopWindow
     private bool AnswerResource(nint args, string path)
     {
         if (ResolveResource(path) is not { } pending) return false;
-        if (pending.IsCompleted) { Host.Respond(args, Outcome(pending)); return true; }
-        var deferral = WindowsHost.Defer(args);
+        var host = Host;
+        if (pending.IsCompleted) { host.Respond(args, Outcome(pending)); return true; }
+        var deferral = host.DeferRequest(args);
         pending.ContinueWith(completed =>
         {
-            try { if (handle != 0) Host.Respond(args, Outcome(completed)); }
+            try { if (handle != 0) host.Respond(args, Outcome(completed)); }
             catch (Exception e) { Report(e); }
-            finally { WindowsHost.Complete(args, deferral); }
+            finally { host.CompleteRequest(args, deferral); }
         }, TaskScheduler.FromCurrentSynchronizationContext());
         return true;
     }
@@ -170,18 +170,18 @@ public sealed partial class DesktopWindow
     /// <summary>Shows a native popup menu at the mouse pointer and returns the chosen entry's id, or null.</summary>
     public Task<string?> ShowMenuAsync(IReadOnlyList<MenuItem> items) => OnUiAsync(() => Host.TrackMenu(items, tray: false));
     public Task<MessageResult> ShowMessageAsync(string text, string? title = null, MessageButtons buttons = MessageButtons.Ok, MessageIcon icon = MessageIcon.None) =>
-        OnUiAsync(() => ShellNative.Message(Host.Window, text, title ?? Title, buttons, icon));
+        OnUiAsync(() => Host.ShowMessage(text, title ?? Title, buttons, icon));
     /// <summary>Returns the chosen file, or null when cancelled.</summary>
     public Task<string?> OpenFileAsync(FileDialogOptions? options = null) =>
-        OnUiAsync(() => ShellNative.FileDialog(Host.Window, false, false, false, options ?? new())?[0]);
+        OnUiAsync(() => Host.FileDialog(false, false, false, options ?? new())?[0]);
     /// <summary>Returns the chosen files, or none when cancelled.</summary>
     public Task<string[]> OpenFilesAsync(FileDialogOptions? options = null) =>
-        OnUiAsync(() => ShellNative.FileDialog(Host.Window, false, false, true, options ?? new()) ?? []);
+        OnUiAsync(() => Host.FileDialog(false, false, true, options ?? new()) ?? []);
     /// <summary>Returns the chosen path, or null when cancelled. Overwriting an existing file is confirmed by the dialog.</summary>
     public Task<string?> SaveFileAsync(FileDialogOptions? options = null) =>
-        OnUiAsync(() => ShellNative.FileDialog(Host.Window, true, false, false, options ?? new())?[0]);
+        OnUiAsync(() => Host.FileDialog(true, false, false, options ?? new())?[0]);
     public Task<string?> PickFolderAsync(FileDialogOptions? options = null) =>
-        OnUiAsync(() => ShellNative.FileDialog(Host.Window, false, true, false, options ?? new())?[0]);
+        OnUiAsync(() => Host.FileDialog(false, true, false, options ?? new())?[0]);
 
     /// <summary>Drags files or folders out of the window, as from Explorer, while the mouse button that started the page's drag is
     /// still held: call it from an <c>on:dragstart</c> handler, on an element with <c>draggable="true"</c>. Completes with the
@@ -202,13 +202,13 @@ public sealed partial class DesktopWindow
     }
 
     /// <summary>Flashes the taskbar button and title bar until the user switches to the window, to ask for attention.</summary>
-    public void Flash() => OnHost(host => Win32.FlashWindowEx(new Win32.FlashInfo { Size = (uint)Marshal.SizeOf<Win32.FlashInfo>(), Window = host.Window, Flags = 0xF })); // FLASHW_ALL | FLASHW_TIMERNOFG
+    public void Flash() => OnHost(host => host.Flash());
 
     /// <summary>Shows progress on the taskbar button; null clears it. Values run from 0 to 1.</summary>
     public void SetProgress(double? value, ProgressState state = ProgressState.Normal)
     {
         progress = (value, state);
-        OnHost(host => ShellNative.SetProgress(host.Window, state, value));
+        OnHost(host => host.SetProgress(state, value));
     }
 
     /// <summary>Shows a number on the taskbar button, such as an unread count, drawn as a round badge in the accent colour;
@@ -235,20 +235,11 @@ public sealed partial class DesktopWindow
         if (owned) throw new InvalidOperationException("An owned window has no taskbar button; set the badge on its owner.");
     }
     // Also after Explorer recreates the taskbar button and when the accent colour changes.
-    private void ApplyBadge(WindowsHost host)
+    private void ApplyBadge(WindowHost host)
     {
         var (count, file, description) = badge;
-        var size = Win32.GetSystemMetricsForDpi(49, Win32.GetDpiForWindow(host.Window)); // SM_CXSMICON
-        nint icon = 0;
-        if (file is not null)
-        {
-            icon = Win32.LoadImage(0, file, 1, size, size, 0x10); // IMAGE_ICON, LR_LOADFROMFILE
-            if (icon == 0) { Report(new InvalidOperationException($"Could not load {file} as an icon.")); return; }
-        }
-        else if (count > 0)
-            icon = ShellNative.CreateIcon(ShellNative.DrawBadge(description, size, Convert.ToUInt32(SystemTheme.Current.AccentColor[1..], 16)), size);
-        try { if (ShellNative.SetOverlay(host.Window, icon, description) >= 0) BadgesApplied++; }
-        finally { if (icon != 0) Win32.DestroyIcon(icon); }
+        try { if (host.SetBadge(count, file, description)) BadgesApplied++; }
+        catch (InvalidOperationException e) { Report(e); }
     }
     /// <summary>For tests: how often the taskbar accepted the badge.</summary>
     internal int BadgesApplied;
@@ -262,7 +253,10 @@ public sealed partial class DesktopWindow
         return tray;
     }
     /// <summary>For tests: the host's tray icon state.</summary>
-    internal (nint Icon, int Applied, bool Shown) TrayState => handle == 0 ? default : (Host.TrayIconHandle, Volatile.Read(ref Host.TrayIconsApplied), Host.TrayShown);
+    internal (nint Icon, int Applied, bool Shown) TrayState => handle == 0 ? default : Host.TrayState;
+    /// <summary>For tests on Linux: what the X11 window manager reports for the window, or null under Wayland.</summary>
+    internal Task<(bool WindowManager, string[] States, int[] IconWidths, (int X, int Y, int Width, int Height)? WorkArea)?> X11ReportForTest() =>
+        OnUiAsync(() => OperatingSystem.IsLinux() ? ((Interop.Linux.GtkHost)Host).X11Report() : null);
     internal void RemoveTray(TrayIcon icon)
     {
         if (tray != icon) return;
@@ -273,8 +267,9 @@ public sealed partial class DesktopWindow
     /// <summary>Registers a system-wide key combination such as <c>"ctrl+alt+space"</c> (helix-probe's <c>press</c> syntax:
     /// ctrl, alt, shift or meta, then a letter, digit, F1-F24 or a named key). The handler runs on the UI thread even while
     /// another app has focus, and the page renders after it. Throws <see cref="InvalidOperationException"/> when another
-    /// app already holds the combination; registered before <see cref="Run"/> or from another thread, that failure goes to
-    /// <see cref="UnhandledException"/> instead. Dispose the result to unregister it.</summary>
+    /// app already holds the combination, and on Linux under Wayland, which has no hotkeys for apps (X11 does); registered
+    /// before <see cref="Run"/> or from another thread, that failure goes to <see cref="UnhandledException"/> instead.
+    /// Dispose the result to unregister it.</summary>
     public HotKey AddHotKey(string keys, Action handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
@@ -284,19 +279,20 @@ public sealed partial class DesktopWindow
         OnHost(host =>
         {
             if (hotKey.Disposed) return;
-            if (Win32.RegisterHotKey(host.Window, hotKey.Id, modifiers, key) != 0) { hotKeys[hotKey.Id] = handler; return; }
-            var error = Marshal.GetLastPInvokeError();
+            var error = host.RegisterHotKey(hotKey.Id, modifiers, key);
+            if (error == 0) { hotKeys[hotKey.Id] = handler; return; }
             var failure = new InvalidOperationException(error == 1409 // ERROR_HOTKEY_ALREADY_REGISTERED
                 ? $"The hotkey {keys} is already registered by another app or window."
+                : error == 50 ? $"Could not register the hotkey {keys}: system-wide hotkeys are not available on this platform." // ERROR_NOT_SUPPORTED
                 : $"Could not register the hotkey {keys} (error {error}).");
             if (throwHere) throw failure;
             Report(failure);
         });
         return hotKey;
     }
-    // Windows unregisters a window's hotkeys when it is destroyed, so only Dispose needs to.
+    // Hosts unregister a window's hotkeys when it is destroyed, so only Dispose needs to.
     internal void RemoveHotKey(HotKey hotKey) =>
-        OnHost(host => { if (hotKeys.Remove(hotKey.Id)) Win32.UnregisterHotKey(host.Window, hotKey.Id); });
+        OnHost(host => { if (hotKeys.Remove(hotKey.Id)) host.UnregisterHotKey(hotKey.Id); });
     private readonly Dictionary<int, Action> hotKeys = [];
     private int lastHotKey;
 
@@ -337,7 +333,7 @@ public sealed partial class DesktopWindow
     }
 
     /// <summary>Runs on the UI thread now or soon; before the window exists, runs once it is created.</summary>
-    internal void OnHost(Action<WindowsHost> action)
+    internal void OnHost(Action<WindowHost> action)
     {
         if (handle == 0) { if (!lifetime.IsCancellationRequested) beforeCreate.Add(action); return; }
         if (Environment.CurrentManagedThreadId == uiThread) { action(Host); return; }
@@ -367,11 +363,11 @@ public sealed partial class DesktopWindow
     private void Begin()
     {
         if (hasRun) throw new InvalidOperationException("A window can only run once.");
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("WebView2 requires Windows.");
+        Native.ThrowIfUnsupported();
         hasRun = true;
         uiThread = Environment.CurrentManagedThreadId;
     }
-    private unsafe void CreateNative(nint owner)
+    private unsafe void CreateNative(WindowHost? owner)
     {
         var initial = RenderPageHtmlAsync().GetAwaiter().GetResult();
         self = GCHandle.Alloc(this);
@@ -380,8 +376,8 @@ public sealed partial class DesktopWindow
         context = UiContext.OnThread!;
         context.Add(this);
         var host = Host;
-        host.Hook = WindowMessage;
-        StartPowerEvents(host.Window);
+        onBattery = Desktop.OnBattery;
+        host.Attach(this);
         host.LinkOpening = uri =>
         {
             if (LinkOpening is not { } opening) return true;
@@ -434,71 +430,65 @@ public sealed partial class DesktopWindow
     }
     private uint Background(SystemTheme theme) => theme.IsDark && options.DarkBackgroundColor is { } dark ? dark : options.BackgroundColor;
 
-    // Sees each window message before the host; a value handles it. Runs inside the window procedure.
-    private nint? WindowMessage(uint id, nuint wp, nint lp)
+    // The host's window events. They run inside the window procedure or a native callback, so failures are reported, never thrown.
+    bool IWindowEvents.Closing()
     {
         try
         {
-            if (menuMessages?.Invoke(id, wp, lp) is { } menuHandled) return menuHandled;
-            switch (id)
+            if (Closing is { } closing)
             {
-                case 0x10: // WM_CLOSE
-                    if (Closing is { } closing)
-                    {
-                        var args = new WindowClosingEventArgs();
-                        closing(args);
-                        if (args.Cancel && !sessionEnding) return 0;
-                    }
-                    SavePlacement();
-                    return null;
-                case 0x4A when IsForwarded(lp): // WM_COPYDATA from SingleInstance
-                {
-                    var forwarded = ShellNative.ReadForwarded(lp);
-                    Host.Activate();
-                    Enqueue(_ => RunEvent(() => SecondInstance?.Invoke(forwarded)), null);
-                    return 1;
-                }
-                case WindowsHost.TrayCallback when tray is { } icon:
-                    switch ((uint)(lp & 0xFFFF))
-                    {
-                        case 0x400 or 0x401: RunEvent(icon.OnClick); break; // NIN_SELECT, NIN_KEYSELECT
-                        case 0x7B when icon.Menu.Count > 0: // WM_CONTEXTMENU
-                            if (Host.TrackMenu(icon.Menu, tray: true) is { } chosen) RunEvent(() => icon.OnMenu(chosen));
-                            break;
-                        case 0x405: RunEvent(icon.OnNotificationClick); break; // NIN_BALLOONUSERCLICK
-                    }
-                    return 0;
-                case 0x218: PowerMessage(wp); return null; // WM_POWERBROADCAST
-                case 0x2B1: SessionMessage(wp); return null; // WM_WTSSESSION_CHANGE
-                case 0x16 when wp != 0: EndSession(lp); return 0; // WM_ENDSESSION
-                case 2: StopPowerEvents(Host.Window); return null; // WM_DESTROY
-                case 0x312 when hotKeys.TryGetValue((int)wp, out var pressed): // WM_HOTKEY
-                    RunEvent(pressed);
-                    return 0;
-                case 0x1A or 0x15 or 0x320: // WM_SETTINGCHANGE, WM_SYSCOLORCHANGE, WM_DWMCOLORIZATIONCOLORCHANGED
-                    SystemTheme.Refresh();
-                    if (SystemTheme.Current != appliedTheme)
-                    {
-                        appliedTheme = SystemTheme.Current;
-                        Host.ApplyTheme(appliedTheme.IsDark, Background(appliedTheme));
-                        PostTheme();
-                        if (badge.Count > 0) ApplyBadge(Host); // Drawn in the accent colour.
-                        // The handler first, so the render shows what it changed too.
-                        var theme = appliedTheme;
-                        RunEvent(() => ThemeChanged?.Invoke(theme));
-                    }
-                    return null;
+                var args = new WindowClosingEventArgs();
+                closing(args);
+                if (args.Cancel && !sessionEnding) return false;
             }
-            if (WindowsHost.IsTaskbarButtonCreated(id))
-            {
-                if (progress.Value is not null) ShellNative.SetProgress(Host.Window, progress.State, progress.Value);
-                if (badge.Count > 0 || badge.File is not null) ApplyBadge(Host);
-            }
+            SavePlacement();
         }
         catch (Exception e) { Report(e); }
-        return null;
+        return true;
     }
-    private static unsafe bool IsForwarded(nint copyData) => ((Win32.CopyData*)copyData)->Data == ShellNative.ForwardMarker;
+    void IWindowEvents.SecondInstance(string[] args) => Enqueue(_ => RunEvent(() => SecondInstance?.Invoke(args)), null);
+    void IWindowEvents.TrayClicked() { if (tray is { } icon) Guard(() => RunEvent(icon.OnClick)); }
+    void IWindowEvents.TrayMenu()
+    {
+        if (tray is not { } icon || icon.Menu.Count == 0) return;
+        Guard(() => { if (Host.TrackMenu(icon.Menu, tray: true) is { } chosen) RunEvent(() => icon.OnMenu(chosen)); });
+    }
+    void IWindowEvents.TrayNotificationClicked() { if (tray is { } icon) Guard(() => RunEvent(icon.OnNotificationClick)); }
+    bool IWindowEvents.HotKey(int id)
+    {
+        if (!hotKeys.TryGetValue(id, out var pressed)) return false;
+        Guard(() => RunEvent(pressed));
+        return true;
+    }
+    void IWindowEvents.Power(PowerSignal signal) => Guard(() => PowerMessage(signal));
+    void IWindowEvents.Session(SessionChange change) => Guard(() => RunEvent(() => SessionChanged?.Invoke(change)));
+    void IWindowEvents.SessionEnding(SessionEndReason reason)
+    {
+        sessionEnding = true;
+        try { SessionEnding?.Invoke(reason); } catch (Exception e) { Report(e); }
+    }
+    void IWindowEvents.SettingsChanged() => Guard(() =>
+    {
+        SystemTheme.Refresh();
+        if (SystemTheme.Current == appliedTheme) return;
+        appliedTheme = SystemTheme.Current;
+        Host.ApplyTheme(appliedTheme.IsDark, Background(appliedTheme));
+        PostTheme();
+        if (badge.Count > 0) ApplyBadge(Host); // Drawn in the accent colour.
+        // The handler first, so the render shows what it changed too.
+        var theme = appliedTheme;
+        RunEvent(() => ThemeChanged?.Invoke(theme));
+    });
+    void IWindowEvents.TaskbarButtonCreated() => Guard(() =>
+    {
+        if (progress.Value is not null) Host.SetProgress(progress.State, progress.Value);
+        if (badge.Count > 0 || badge.File is not null) ApplyBadge(Host);
+    });
+    void IWindowEvents.MenuCommand(string id) => Guard(() => RunEvent(() => MenuItemClicked?.Invoke(id)));
+    private void Guard(Action action)
+    {
+        try { action(); } catch (Exception e) { Report(e); }
+    }
 
     private void PostTheme()
     {
@@ -509,8 +499,7 @@ public sealed partial class DesktopWindow
     private string? PlacementFile()
     {
         if (options.PlacementKey is not { } key) return null;
-        foreach (var invalid in Path.GetInvalidFileNameChars()) key = key.Replace(invalid, '_');
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppIdentity.Resolve(options.AppId), "placement-" + key + ".json");
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppIdentity.Resolve(options.AppId), "placement-" + AppIdentity.SafeName(key) + ".json");
     }
     private void SavePlacement()
     {
@@ -529,7 +518,7 @@ public sealed partial class DesktopWindow
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* Placement is a convenience. */ }
     }
-    private void RestorePlacement(WindowsHost host)
+    private void RestorePlacement(WindowHost host)
     {
         if (PlacementFile() is not { } file || !File.Exists(file)) return;
         try

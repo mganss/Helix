@@ -112,6 +112,7 @@ internal static class FormChecks
         // Real mouse clicks (SendInput) go to whatever window is on top at the point, so keep this one there.
         if (!InputDesktop.Skip("keyboard select, file input, multi-value submit, link clicks"))
         {
+        NativeInput.TakeForeground(main);
         window.Topmost = true;
         window.Activate();
         await Task.Delay(300);

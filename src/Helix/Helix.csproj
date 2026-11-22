@@ -3,7 +3,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsAotCompatible>true</IsAotCompatible>
     <PackageId>Helix.UI</PackageId>
-    <Description>Reflection-free Razor views and a WebView2 desktop host.</Description>
+    <Description>Reflection-free Razor views and a desktop host: WebView2 on Windows, GTK and WebKitGTK on Linux.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
@@ -13,7 +13,11 @@
     <!-- NuGet imports build/<PackageId>.targets, so the file is packed under the package name. -->
     <None Include="build/Helix.targets" Pack="true" PackagePath="build/Helix.UI.targets;buildTransitive/Helix.UI.targets" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3800.47" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" />
-    <None Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll" Link="WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Pack="true" PackagePath="runtimes/win-x64/native" />
+    <!-- The loader ships in the package for win-x64 only; builds on Windows copy it next to the app, Linux builds do not. -->
+    <None Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll" Link="WebView2Loader.dll" Pack="true" PackagePath="runtimes/win-x64/native"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
+    <None Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll" Link="WebView2Loader.dll" Pack="true" PackagePath="runtimes/win-x64/native"
+          Condition="!$([MSBuild]::IsOSPlatform('Windows'))" />
   </ItemGroup>
 </Project>
 

@@ -13,11 +13,13 @@ public sealed partial class DesktopWindow
 
     /// <summary>Shows a Windows notification (toast). The first one registers the app with Windows under
     /// <see cref="WindowOptions.AppId"/>, with <see cref="WindowOptions.Title"/> as its name and the window's icon, and makes a
-    /// click start the app after it exited; an uninstaller removes that with <see cref="Notifications.Unregister"/>.</summary>
+    /// click start the app after it exited; an uninstaller removes that with <see cref="Notifications.Unregister"/>. On Linux the
+    /// desktop's notification service shows it; clicks reach the window while the app runs.</summary>
     public void ShowNotification(Notification notification)
     {
         var xml = ToastXml.Build(notification);
         if (headless is not null) { headless.ShowNotification(notification); return; }
+        if (OperatingSystem.IsLinux()) { Interop.Linux.LinuxNotifications.Show(this, options.Title, notification); return; }
         var id = ToastNative.ModelId(options.AppId);
         ToastNative.Register(id, options.AppId, options.Title, options.IconPath, options.NotificationLaunchArgument);
         if (!ToastActivator.Started(id)) OnHost(_ => ToastActivator.Start(id));
@@ -29,19 +31,22 @@ public sealed partial class DesktopWindow
         ArgumentException.ThrowIfNullOrEmpty(tag);
         ArgumentNullException.ThrowIfNull(progress);
         _ = ToastXml.ProgressValues(progress).ToList(); // Validates before anything changes.
-        return headless?.UpdateNotification(tag, progress) ?? ToastNative.Update(ToastNative.ModelId(options.AppId), tag, progress);
+        return headless?.UpdateNotification(tag, progress) ?? (OperatingSystem.IsLinux() ? Interop.Linux.LinuxNotifications.Update(tag, progress)
+            : ToastNative.Update(ToastNative.ModelId(options.AppId), tag, progress));
     }
     /// <summary>Removes the notification with this tag from the screen and the notification center.</summary>
     public void RemoveNotification(string tag)
     {
         ArgumentException.ThrowIfNullOrEmpty(tag);
         if (headless is not null) headless.RemoveNotification(tag);
+        else if (OperatingSystem.IsLinux()) Interop.Linux.LinuxNotifications.Remove(tag);
         else ToastNative.Remove(ToastNative.ModelId(options.AppId), tag);
     }
     /// <summary>Removes all of the app's notifications from the screen and the notification center.</summary>
     public void ClearNotifications()
     {
         if (headless is not null) headless.ClearNotifications();
+        else if (OperatingSystem.IsLinux()) Interop.Linux.LinuxNotifications.Clear();
         else ToastNative.Clear(ToastNative.ModelId(options.AppId));
     }
 
@@ -56,6 +61,7 @@ public sealed partial class DesktopWindow
     // before has one registered. The class object belongs to this UI thread and is revoked when its loop ends.
     private void StartNotifications(string modelId)
     {
+        if (!OperatingSystem.IsWindows()) return;
         try { if (ToastNative.HasActivator(modelId)) ToastActivator.Start(modelId); }
         catch (Exception e) { Report(e); }
     }

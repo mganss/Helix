@@ -18,4 +18,10 @@
     <AssemblyMetadata Include="Helix.AssetSource" Value="$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(HelixEmbeddedAssets)'))" />
     <EmbeddedResource Update="$(HelixEmbeddedAssets)/**/*" Watch="false" />
   </ItemGroup>
+
+  <!-- On Linux, the window answers helix-probe's DevTools commands when a debugging port is set (HELIX_DEBUG_PORT or
+       WindowOptions.RemoteDebuggingPort). <HelixAutomation>false</HelixAutomation> leaves that server out of the executable. -->
+  <ItemGroup Condition="'$(HelixAutomation)' == 'false'">
+    <RuntimeHostConfigurationOption Include="Helix.Automation.IsSupported" Value="false" Trim="true" />
+  </ItemGroup>
 </Project>

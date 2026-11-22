@@ -28,8 +28,9 @@ internal static class HotReloadChecks
             // A render keeps the versioned URL: the old file does not come back and the new one is not fetched again.
             await window.RefreshAsync();
             await waitFor("window.hotRenders", "1");
+            // WebKit records no Resource Timing entries for the app scheme, so the fetch count is checked where there are some.
             await expect($"[{link}, getComputedStyle(document.documentElement).getPropertyValue('--hot'), performance.getEntriesByType('resource').filter(e => e.name.includes('/hot.css')).length].join()",
-                "\"/hot.css?helix-v=1,2,2\"");
+                OperatingSystem.IsLinux() ? "\"/hot.css?helix-v=1,2,0\"" : "\"/hot.css?helix-v=1,2,2\"");
 
             // After an edit is applied, every tracked window renders, showing model changes no handler rendered.
             state.Status = "edited";

@@ -13,22 +13,24 @@ public sealed record WindowOptions
     public int Height { get; init; } = 640;
     public int MinimumWidth { get; init; } = 320;
     public int MinimumHeight { get; init; } = 200;
-    /// <summary>Opaque ARGB backing color shown while WebView2 is rendering a resized viewport. Match the page background.</summary>
+    /// <summary>Opaque ARGB backing color shown while the browser is rendering a resized viewport. Match the page background.</summary>
     public uint BackgroundColor { get; init; } = 0xFFFFFFFF;
     public string? AssetDirectory { get; init; }
     /// <summary>Stable application name for per-user data. Defaults to the executable's name; independent of <see cref="Title"/>.</summary>
     public string? AppId { get; init; }
-    /// <summary>WebView2 profile folder. Defaults to %LOCALAPPDATA%\&lt;AppId&gt;\WebView2.</summary>
+    /// <summary>The browser profile folder. Defaults to %LOCALAPPDATA%\&lt;AppId&gt;\WebView2 on Windows and
+    /// ~/.local/share/&lt;AppId&gt;/WebKit on Linux.</summary>
     public string? UserDataDirectory { get; init; }
-    /// <summary>Path to an .ico file. Defaults to the executable's own icon (set with &lt;ApplicationIcon&gt;).</summary>
+    /// <summary>Path to an .ico file. Defaults to the executable's own icon (set with &lt;ApplicationIcon&gt;). On Linux it is the
+    /// window's icon under X11; docks, and Wayland, take the icon from the app's .desktop file.</summary>
     public string? IconPath { get; init; }
     /// <summary>Enables F12 and the Inspect menu. <see cref="Debug"/> enables it too.</summary>
     public bool DevTools { get; init; }
     /// <summary>Developer mode: dev tools, page console output on stderr, and an in-page overlay for C# exceptions.
     /// Also enabled by the HELIX_DEBUG=1 environment variable, so a release build can be debugged without rebuilding.</summary>
     public bool Debug { get; init; }
-    /// <summary>Opens the Chrome DevTools Protocol on this local port, for tools such as helix-probe or Playwright.
-    /// Also set by HELIX_DEBUG_PORT. The app then uses a separate WebView2-Debug profile, so it can run beside a normal instance.
+    /// <summary>Opens the Chrome DevTools Protocol on this local port, for tools such as helix-probe or Playwright (on Linux, the
+    /// subset helix-probe uses). Also set by HELIX_DEBUG_PORT. The app then uses a separate -Debug profile, so it can run beside a normal instance.
     /// Never enable it in a shipped configuration: any local process can then control the page.</summary>
     public int? RemoteDebuggingPort { get; init; }
     /// <summary>Backing color while Windows uses dark mode; <see cref="BackgroundColor"/> otherwise.</summary>
@@ -38,7 +40,7 @@ public sealed record WindowOptions
     public WindowBackdrop Backdrop { get; init; }
     /// <summary>False: no resize edges and no maximize.</summary>
     public bool Resizable { get; init; } = true;
-    /// <summary>True: Windows draws the title bar, caption buttons and borders, and the page needs no title bar of its own.
+    /// <summary>True: the system (Windows, or GTK on Linux) draws the title bar, caption buttons and borders, and the page needs no title bar of its own.
     /// <see cref="Width"/> and <see cref="Height"/> stay the page's size; <c>app-region</c> drag areas are ignored.</summary>
     public bool SystemFrame { get; init; }
     /// <summary>False: the window starts hidden (e.g. a tray app); call <see cref="DesktopWindow.Show"/> later.</summary>
@@ -46,7 +48,7 @@ public sealed record WindowOptions
     /// <summary>Saves the window's position, size and maximized state when it closes, and restores them, under this name.</summary>
     public string? PlacementKey { get; init; }
     /// <summary>Serves files embedded with <c>&lt;HelixEmbeddedAssets&gt;wwwroot&lt;/HelixEmbeddedAssets&gt;</c> at
-    /// <c>https://app.helix.local/&lt;path&gt;</c>, so the app ships as one executable. Pass <c>typeof(Program).Assembly</c>.</summary>
+    /// <c>https://app.helix.local/&lt;path&gt;</c> (<c>helix://app/&lt;path&gt;</c> on Linux), so the app ships as one executable. Pass <c>typeof(Program).Assembly</c>.</summary>
     public System.Reflection.Assembly? EmbeddedAssets { get; init; }
     /// <summary>The argument Windows starts the app with when a notification is clicked after the app exited, such as
     /// <c>"--toast-activated"</c> to match the app's other options. One argument: no spaces or quotes.</summary>
@@ -66,15 +68,18 @@ public sealed record WindowOptions
     // already running instance uses, and probe runs should not touch the user's data.
     internal string ResolveUserDataDirectory() => UserDataDirectory is not null ? Path.GetFullPath(UserDataDirectory)
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppIdentity.Resolve(AppId),
-            ResolveDebuggingPort() is null ? "WebView2" : "WebView2-Debug");
+            (OperatingSystem.IsLinux() ? "WebKit" : "WebView2") + (ResolveDebuggingPort() is null ? "" : "-Debug"));
     internal bool ResolveDebug() => Debug || Environment.GetEnvironmentVariable("HELIX_DEBUG") == "1";
     internal bool ResolveDevTools() => DevTools || ResolveDebug();
     internal int? ResolveDebuggingPort() =>
         RemoteDebuggingPort ?? (int.TryParse(Environment.GetEnvironmentVariable("HELIX_DEBUG_PORT"), out var port) && port is > 0 and < 65536 ? port : null);
 }
 
+/// <summary>The browser engine the window needs is not installed: the WebView2 Runtime on Windows, WebKitGTK on Linux.</summary>
+public class BrowserEngineNotFoundException(string message) : Exception(message);
+
 /// <summary>The WebView2 Runtime is not installed. Install the Evergreen runtime: https://go.microsoft.com/fwlink/p/?LinkId=2124703</summary>
-public sealed class WebView2RuntimeNotFoundException() : Exception(
+public sealed class WebView2RuntimeNotFoundException() : BrowserEngineNotFoundException(
     "The Microsoft Edge WebView2 Runtime is not installed. Install the Evergreen runtime from https://go.microsoft.com/fwlink/p/?LinkId=2124703 or ship its bootstrapper with the app.");
 
 /// <summary>An uncaught error or unhandled promise rejection in the page, reported through <see cref="DesktopWindow.UnhandledException"/>.</summary>
@@ -136,6 +141,9 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     /// once, on the UI thread. Without a subscriber they are written to stderr; in <see cref="WindowOptions.Debug"/> mode the page shows them too.</summary>
     public event Action<HelixDiagnostic>? Diagnostic;
     public CancellationToken Closed => lifetime.Token;
+    /// <summary>The origin pages and resources are served from: <c>https://app.helix.local/</c> on Windows, <c>helix://app/</c> on
+    /// Linux, where WebKitGTK cannot serve https itself. Pages that use relative URLs need neither.</summary>
+    public static string Origin => OperatingSystem.IsLinux() ? Interop.Linux.GtkHost.DocumentUrl[..12] : "https://app.helix.local/";
 
     /// <summary>Registers an action that receives form data and returns a reply. Afterwards the page renders, as <paramref name="refresh"/> sets.
     /// <paramref name="concurrency"/> sets what an invocation does while an earlier one runs; an ignored one replies <c>null</c>.</summary>
@@ -234,7 +242,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         return Task.CompletedTask;
     });
 
-    /// <summary>Runs the Win32 message loop. Call once on the main thread marked [STAThread]. Returns after this window and
+    /// <summary>Runs the UI thread's loop (Win32 messages, or GLib's main loop on Linux). Call once on the main thread marked [STAThread]. Returns after this window and
     /// every window opened with <see cref="Open()"/> have closed.</summary>
     public void Run()
     {
@@ -246,14 +254,13 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         ConsoleClose.Register(this);
         try
         {
-            CreateNative(0);
+            CreateNative(null);
             var host = Host;
             host.Destroyed = Cleanup; // This window may close first while others stay open.
             MarkInstance(AppIdentity.Resolve(options.AppId));
             StartNotifications(Interop.ToastNative.ModelId(options.AppId));
             var result = host.Run();
-            if (result == unchecked((int)0x80070002) && host.Stage == "Environment creation") throw new WebView2RuntimeNotFoundException();
-            if (result < 0) throw new InvalidOperationException($"WebView2 failed at {host.Stage} (HRESULT 0x{result:X8}).");
+            if (result < 0) throw host.Failure(result);
         }
         finally
         {
@@ -261,7 +268,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
             Cleanup();
             foreach (var window in context.Windows()) window.Cleanup(); // Still open after WM_QUIT.
             Interop.ToastActivator.Stop();
-            Interop.WindowsHost.RunDeferred();
+            Interop.WindowHost.RunDeferred();
             UiContext.OnThread = null;
             SynchronizationContext.SetSynchronizationContext(previous);
         }
@@ -317,7 +324,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
 
     public Task CloseAsync() => OnUiAsync(() => { Native.Command(handle, 3); return Task.CompletedTask; });
 
-    /// <summary>Optional WebView2 escape hatch. Returns JSON; normal form binding requires no JavaScript.</summary>
+    /// <summary>Optional escape hatch: runs a script in the page and returns its result as JSON; normal form binding requires no JavaScript.</summary>
     public async Task<string> ExecuteScriptAsync(string script)
     {
         var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -340,7 +347,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         try
         {
             var completion = (TaskCompletionSource<string>)token.Target!;
-            if (result < 0) completion.TrySetException(new InvalidOperationException($"ExecuteScript failed: 0x{result:X8}"));
+            if (result < 0) completion.TrySetException(new InvalidOperationException($"ExecuteScript failed: 0x{result:X8}" + (*json != 0 ? ": " + new string(json) : "")));
             else completion.TrySetResult(new string(json));
         }
         finally { token.Free(); }

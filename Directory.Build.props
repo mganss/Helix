@@ -7,10 +7,12 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NuGetAudit>false</NuGetAudit>
     <Version>0.4.0</Version>
+    <!-- The other OS's build folders are not sources either. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <!-- One checkout builds on Windows and, through WSL or a share, on Linux: each OS restores and builds into its own folders. -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <BaseIntermediateOutputPath>obj/linux/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/linux/</BaseOutputPath>
   </PropertyGroup>
 </Project>
-
-
-
-
-

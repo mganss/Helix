@@ -158,7 +158,7 @@ internal sealed unsafe partial class WindowsHost
             case DispatchMessageId: if (!disposed) dispatch(state); return 0;
             case 0x10:
                 // A modal window re-enables its owner first; otherwise Windows activates another application.
-                if (ModalOwner != 0) EnableWindow(ModalOwner, 1);
+                if (modalOwner != 0) EnableWindow(modalOwner, 1);
                 CloseController(); DestroyWindow(window); return 0;
             case 2:
                 closed = true;
