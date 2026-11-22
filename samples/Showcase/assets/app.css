@@ -1,5 +1,5 @@
-/* Helix Showcase. Embedded into the executable and served at https://app.helix.local/app.css.
-   Colours follow Windows: prefers-color-scheme for light and dark, --system-accent (set by Helix) for the accent. */
+/* Helix Showcase. Embedded into the executable and served from the app's origin as /app.css.
+   Colours follow the system: prefers-color-scheme for light and dark, --system-accent (set by Helix) for the accent. */
 :root {
     color-scheme: light dark;
     --accent: var(--system-accent, #2f7cf6);
@@ -20,7 +20,6 @@
     --shadow: 0 1px 2px rgb(16 24 40 / .05), 0 1px 3px rgb(16 24 40 / .06);
     --font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
     --mono: 'Cascadia Mono', Consolas, monospace;
-    --icons: 'Segoe Fluent Icons', 'Segoe MDL2 Assets';
     font: 14px/1.45 var(--font);
     background: var(--bg);
     color: var(--text);
@@ -62,7 +61,32 @@ body.system-frame { border: 0; }
 * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 code, pre, kbd { font-family: var(--mono); font-size: 12px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.icon { font: normal 16px/1 var(--icons); font-style: normal; display: inline-block; }
+/* Icons: SVG line drawings used as masks, so they take the text colour and need no icon font (Segoe Fluent Icons is
+   Windows-only). <i class="icon i-folder"></i>; font-size sets the size. */
+.icon {
+    display: inline-block; flex: none; width: 1em; height: 1em; font-size: 16px; vertical-align: -.2em;
+    background: currentColor; -webkit-mask: var(--glyph) center / contain no-repeat; mask: var(--glyph) center / contain no-repeat;
+}
+.i-minimize { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='black'><path d='M0 5.5h10'/></svg>"); }
+.i-maximize { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='black'><rect x='.5' y='.5' width='9' height='9' rx='1'/></svg>"); }
+.i-close { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='black'><path d='M.5.5l9 9M9.5.5l-9 9'/></svg>"); }
+.i-keyboard { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><rect x='1.5' y='3.5' width='13' height='9' rx='1.5'/><path d='M4 6.5h.5M7.25 6.5h1.5M11.5 6.5h.5M4.5 9.5h7'/></svg>"); }
+.i-play { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><path d='M5 3.2v9.6L12.5 8z'/></svg>"); }
+.i-list { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><path d='M6 4h8M6 8h8M6 12h8M2.5 4h.1M2.5 8h.1M2.5 12h.1'/></svg>"); }
+.i-window { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><rect x='1.5' y='2.5' width='13' height='11' rx='1.5'/><path d='M1.5 5.5h13'/></svg>"); }
+.i-monitor { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><rect x='1.5' y='2.5' width='13' height='8.5' rx='1.25'/><path d='M8 11v3M5.5 14h5'/></svg>"); }
+.i-folder { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><path d='M1.5 4v8.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1H8L6.5 2.5h-4a1 1 0 0 0-1 1z'/></svg>"); }
+.i-pulse { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><path d='M1 8.5h3l2-4.5 3.5 8.5 2-4H15'/></svg>"); }
+.i-document { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><path d='M4 1.5h5l3.5 3.5v8.5a1 1 0 0 1-1 1h-7.5a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1z'/><path d='M9 1.5V5h3.5M5.5 8.5h5M5.5 11h3.5'/></svg>"); }
+.i-more { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><path d='M3 8h.01M8 8h.01M13 8h.01'/></svg>"); }
+.i-download { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><path d='M8 1.5v9M4.5 7 8 10.5 11.5 7M2.5 13.5h11'/></svg>"); }
+.i-chevron-up { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><path d='M3.5 10.25 8 5.75l4.5 4.5'/></svg>"); }
+.i-chevron-down { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><path d='M3.5 5.75 8 10.25l4.5-4.5'/></svg>"); }
+.i-new-window { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><path d='M7 2.5H3a1 1 0 0 0-1 1v9.5a1 1 0 0 0 1 1h9.5a1 1 0 0 0 1-1V9M9.5 1.5h5v5M14.5 1.5 8 8'/></svg>"); }
+.i-windows { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><rect x='1.5' y='5' width='9' height='9.5' rx='1'/><path d='M5 5V2.5a1 1 0 0 1 1-1h7.5a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1h-3'/></svg>"); }
+.i-dialog { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><path d='M2.5 2h11a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1H8l-3.5 3v-3h-2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z'/><path d='M5 5.5h6M5 8h4'/></svg>"); }
+.i-menu { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round'><path d='M2 4h12M2 8h12M2 12h12'/></svg>"); }
+.i-droplet { --glyph: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'><path d='M8 1.75C5.4 5 3.5 7.4 3.5 9.75a4.5 4.5 0 0 0 9 0C12.5 7.4 10.6 5 8 1.75z'/></svg>"); }
 
 /* Title bar: a native caption through app-region. */
 .titlebar {
@@ -100,8 +124,9 @@ code, pre, kbd { font-family: var(--mono); font-size: 12px; }
 .caption-controls { display: flex; height: 100%; margin: 0; app-region: no-drag; -webkit-app-region: no-drag; window-drag: no-drag; }
 .caption-controls button {
     width: 46px; height: 100%; border: 0; border-radius: 0; padding: 0;
-    background: transparent; color: var(--text); font: 10px var(--icons); cursor: default;
+    background: transparent; color: var(--text); cursor: default;
 }
+.caption-controls .icon { font-size: 10px; vertical-align: middle; }
 .caption-controls button:hover { background: var(--surface-3); }
 .caption-controls .close:hover { background: #c42b1c; color: white; }
 
@@ -221,7 +246,10 @@ button:active, .button:active { filter: brightness(.95); }
 .danger { background: color-mix(in srgb, var(--error) 12%, transparent); color: var(--error); border-color: color-mix(in srgb, var(--error) 35%, transparent); }
 .small { padding: 5px 10px; font-size: 12px; }
 button.busy { opacity: .7; cursor: progress; }
-.icon-button { font: 16px var(--icons); padding: 6px 8px; }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; padding: 6px 8px; }
+
+/* Features this system lacks: dimmed, and their clicks stopped by info.js; the info panel says where they work. */
+[aria-disabled="true"] { opacity: .42; cursor: not-allowed; }
 .row { display: flex; align-items: center; gap: 8px; }
 .row.wrap { flex-wrap: wrap; }
 .row.end { justify-content: flex-end; }
@@ -385,6 +413,8 @@ details p { margin-top: 8px !important; }
 }
 .info-api:empty { display: none; }
 .info-hint { margin: auto 0 0; font-size: 12px; color: var(--faint); }
+.info-platform { margin: 0; padding: 7px 10px; border-radius: 7px; font-size: 12.5px; background: var(--surface-2); color: var(--muted); }
+.info-platform.missing { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--text); }
 .info.flash .info-title, .info.flash .info-text, .info.flash .info-api { animation: rise .25s ease-out; }
 @keyframes rise { from { opacity: .2; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 

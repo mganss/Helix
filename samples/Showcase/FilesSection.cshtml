@@ -5,8 +5,8 @@
     <section class="card" data-info="drop">
         <header><h2>Drop files in</h2><code>on:drop</code></header>
         <div class="dropzone" on:drop="drop" data-info="drop">
-            <i class="icon" aria-hidden="true">&#xE896;</i>
-            <b>Drop files or folders from Explorer</b>
+            <i class="icon i-download" aria-hidden="true"></i>
+            <b>Drop files or folders from the file manager</b>
             <span>The zone is highlighted while something is dragged over it</span>
         </div>
         @if (State.Dropped.Count > 0)
@@ -24,10 +24,10 @@
         <ul class="draggables">
             @foreach (var (id, name, text) in new[] { ("note", "Helix note.txt", "A text file written when the drag starts"), ("report", "Helix report.csv", "A CSV of the first 1,000 rows of the virtual list") })
             {
-                <li draggable="true" on:dragstart="dragOut" data-value-id="@id" data-info="drag-out"><i class="icon" aria-hidden="true">&#xE8A5;</i><div><b>@name</b><span>@text</span></div></li>
+                <li draggable="true" on:dragstart="dragOut" data-value-id="@id" data-info="drag-out"><i class="icon i-document" aria-hidden="true"></i><div><b>@name</b><span>@text</span></div></li>
             }
         </ul>
-        <p class="muted">Drag one to the desktop, an Explorer window, a mail, or the drop zone next to this card.</p>
+        <p class="muted">Drag one to the desktop, a file manager window, a mail, or the drop zone next to this card.</p>
     </section>
 
     <section class="card wide" data-info="clipboard">
@@ -75,19 +75,19 @@
             <button type="submit" data-info="find">Find</button>
         </form>
         <div class="row">
-            <button type="button" class="secondary small icon-button" on:click="findStep" data-value-step="previous" data-info="find-step" aria-label="Previous match">&#xE70E;</button>
-            <button type="button" class="secondary small icon-button" on:click="findStep" data-value-step="next" data-info="find-step" aria-label="Next match">&#xE70D;</button>
+            <button type="button" class="secondary small icon-button" on:click="findStep" data-value-step="previous" data-info="find-step" aria-label="Previous match"><i class="icon i-chevron-up" aria-hidden="true"></i></button>
+            <button type="button" class="secondary small icon-button" on:click="findStep" data-value-step="next" data-info="find-step" aria-label="Next match"><i class="icon i-chevron-down" aria-hidden="true"></i></button>
             <button type="button" class="ghost small" on:click="findStep" data-value-step="stop" data-info="find-step">Stop</button>
             <span class="stat">@(State.Find is { } f ? (f.Count == 0 ? "No matches" : $"{f.Match} of {f.Count}") : "")</span>
         </div>
-        <label class="switch" data-info="find-bar"><input type="checkbox" name="findBar" checked="@State.FindBar" /><span class="track"></span>Use the browser’s find bar</label>
+        <label class="switch" data-info="find-bar" aria-disabled="@Features.Off("find-bar")"><input type="checkbox" name="findBar" checked="@State.FindBar" disabled="@(Features.Off("find-bar") is not null)" /><span class="track"></span>Use the browser’s find bar</label>
     </section>
 
     <section class="card" data-info="print">
         <header><h2>Print and PDF</h2><code>PrintToPdfAsync</code></header>
         <div class="row wrap">
             <button type="button" class="secondary" on:click="print" data-value-kind="preview" data-info="print-preview">Print preview</button>
-            <button type="button" class="secondary" on:click="print" data-value-kind="system" data-info="print-system">Windows print dialog</button>
+            <button type="button" class="secondary" on:click="print" data-value-kind="system" data-info="print-system">System print dialog</button>
             <button type="button" on:click="print" data-value-kind="pdf" data-info="print-pdf">Save as PDF…</button>
         </div>
         <p class="muted">Printed pages use the stylesheet’s <code>@@media print</code> rules: only this section, without the sidebar and panels.</p>

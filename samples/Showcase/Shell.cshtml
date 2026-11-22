@@ -23,9 +23,9 @@
         <span class="spacer"></span>
         <span class="pill" data-info="theme"><span class="swatch" aria-hidden="true"></span>@theme.Name@(theme.HighContrast ? " · high contrast" : "")</span>
         <form class="caption-controls" action="window/menu">
-            <button type="submit" formaction="window/minimize" aria-label="Minimize" data-info="caption">&#xE921;</button>
-            <button type="submit" formaction="window/maximize" aria-label="Maximize or restore" data-info="caption">&#xE922;</button>
-            <button type="submit" formaction="window/close" aria-label="Close" class="close" data-info="caption">&#xE8BB;</button>
+            <button type="submit" formaction="window/minimize" aria-label="Minimize" data-info="caption"><i class="icon i-minimize" aria-hidden="true"></i></button>
+            <button type="submit" formaction="window/maximize" aria-label="Maximize or restore" data-info="caption"><i class="icon i-maximize" aria-hidden="true"></i></button>
+            <button type="submit" formaction="window/close" aria-label="Close" class="close" data-info="caption"><i class="icon i-close" aria-hidden="true"></i></button>
         </form>
     </header>
     <div class="app">
@@ -35,7 +35,7 @@
             {
                 <button type="button" id="nav-@item.Id" class="nav@(item.Id == State.Section ? " active" : "")" aria-current="@(item.Id == State.Section ? "page" : null)"
                         on:click="nav" data-value-section="@item.Id" data-info="section:@item.Id">
-                    <i class="icon" aria-hidden="true">@Raw(item.Icon)</i>@item.Title
+                    <i class="icon i-@item.Icon" aria-hidden="true"></i>@item.Title
                 </button>
             }
             <div class="nav-foot" data-info="shortcuts">
@@ -49,6 +49,7 @@
                 <span class="info-eyebrow">About this feature</span>
                 <h2 class="info-title">@current.Title</h2>
                 <p class="info-text">@current.Lead</p>
+                <p class="info-platform" hidden></p>
                 <pre class="info-api"></pre>
                 <p class="info-hint">Point at a control or focus a field to see what it does.</p>
             </section>

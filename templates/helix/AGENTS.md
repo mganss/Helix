@@ -16,8 +16,8 @@ A desktop app built with [Helix](https://github.com/mganss/Helix): C# state, Raz
 | `<form action="save">...<button type="submit">` | `window.On("save", e => ...)`. Fields arrive in `e["field"]`, checkbox groups in `e.GetAll("tags")`, and file inputs as paths in `e.Files`. |
 | `<button on:click="select" data-value-id="@x.Id">` | `window.On("select", e => state.Select(e["id"]));` |
 | `on:dblclick`, `on:contextmenu`, `on:keydown.enter`, `on:input.debounce.200`, `on:click.stop`, `on:keydown.ctrl.k` | Same `On` handler; `e.Key`, `e.Ctrl`, `e.Value`, `e.ClientX`... |
-| `<div on:drop="import">` | `window.On("import", e => ... e.Files ...)`: full paths of files dropped from Explorer. The element has `data-dragover` while hovered. |
-| `<li draggable="true" on:dragstart="export">` | `window.On("export", async (e, token) => await window.StartDragAsync([path]))`: drags existing files out to Explorer or other apps (copy only unless `allowed:` says otherwise). Call it at once, while the button is held. |
+| `<div on:drop="import">` | `window.On("import", e => ... e.Files ...)`: full paths of files dropped from the file manager. The element has `data-dragover` while hovered. |
+| `<li draggable="true" on:dragstart="export">` | `window.On("export", async (e, token) => await window.StartDragAsync([path]))`: drags existing files out to the file manager or other apps (copy only unless `allowed:` says otherwise). Call it at once, while the button is held. |
 | `formaction="cancel/import"` | Cancels the running `import` handler's token. |
 | `formaction="window/close"` (`minimize`, `maximize`, `menu`) | Native window commands. For a Windows-drawn title bar instead of the page's own, set `WindowOptions.SystemFrame = true` and remove the page's title bar. A system-frame window takes a native menu bar: `window.Menu = [new MenuItem("file", "&File") { Items = [new("open", "&Open…") { Shortcut = "ctrl+o" }] }]` with `window.MenuItemClicked += id => ...` (shortcuts included; `session.ChooseMenuItem(id)` in tests). |
 
@@ -56,11 +56,11 @@ If something truly needs script (a canvas, a 60 fps drag), use a hook: `<canvas 
    if (!session.Html.Contains("Hello, Ada.")) throw new Exception(session.Html);
    ```
    Each call waits for the handler and its render. `session.Errors` lists exceptions; `session.Diagnostics` lists misspelled actions in the markup and misspelled regions, and should be empty; `session.Effects` lists what `AfterRender` queued; `session.Prints` lists print dialogs, printing and PDFs (nothing is printed or written); `session.Finds` lists find in page requests (`session.FindMatches` sets the count `FindAsync` returns; the page is not searched).
-3. **Run it with debugging:** `$env:HELIX_DEBUG = "1"; dotnet run`. This opens dev tools on F12, writes page `console` output to stderr, and shows C# exceptions and diagnostics (wiring mistakes) over the page. With `dotnet watch` instead of `dotnet run`, edits to `.cshtml`, C# and `assets/` files apply to the running window, which keeps its state; edits that hot reload cannot apply restart the app.
+3. **Run it with debugging:** `$env:HELIX_DEBUG = "1"; dotnet run` (in a Linux shell, `HELIX_DEBUG=1 dotnet run`). This opens dev tools on F12, writes page `console` output to stderr, and shows C# exceptions and diagnostics (wiring mistakes) over the page. With `dotnet watch` instead of `dotnet run`, edits to `.cshtml`, C# and `assets/` files apply to the running window, which keeps its state; edits that hot reload cannot apply restart the app.
 4. **Drive the real app and look at it** (works with the published executable too):
    ```bash
    dotnet tool restore
-   dotnet publish -c Release -r win-x64 -o out
+   dotnet publish -c Release -r win-x64 -o out   # on Linux: -r linux-x64, then out/HelloWorld
    dotnet helix-probe out/HelloWorld.exe fill "#name" Ada press Enter wait "document.querySelector('h1').textContent" '"Hello, Ada."' screenshot shot.png console diagnostics
    ```
    Steps: `eval`, `wait EXPR JSON`, `click`, `rightclick`, `dblclick`, `type`, `fill`, `press` (`Enter`, `Escape`, `ctrl+k`), `screenshot`, `sleep`, `console`, `diagnostics` (prints wiring mistakes such as unknown actions, events, modifiers, regions or hooks; none should appear). To find what is slow, put `tracestart` before the steps and `trace` after them: each action's `handler` time, each render's `markup` time and `bytes`, and its `page` time (reconciling in the browser), in milliseconds. **Open the screenshot and check it**; layout bugs only show there. Input is real keyboard and mouse input through the browser.

@@ -21,9 +21,9 @@
             <form class="caption-controls" action="window/menu">
                 @if (Kind != "dialog")
                 {
-                    <button type="submit" formaction="window/minimize" aria-label="Minimize">&#xE921;</button>
+                    <button type="submit" formaction="window/minimize" aria-label="Minimize"><i class="icon i-minimize" aria-hidden="true"></i></button>
                 }
-                <button type="submit" formaction="window/close" aria-label="Close" class="close">&#xE8BB;</button>
+                <button type="submit" formaction="window/close" aria-label="Close" class="close"><i class="icon i-close" aria-hidden="true"></i></button>
             </form>
         </header>
     }
@@ -41,13 +41,13 @@
                 </div>
                 break;
             case "menu":
-                <h1>A Windows-drawn frame</h1>
-                <p>Windows draws this title bar and the menu bar under it. Try Alt or F10, the access keys, or the shortcuts Ctrl+N, Ctrl+O, Ctrl+W and F1. Choices appear in the main window’s activity log.</p>
+                <h1>A system-drawn frame</h1>
+                <p>The system draws this title bar and the menu bar under it. Try Alt or F10, the access keys, or the shortcuts Ctrl+N, Ctrl+O, Ctrl+W and F1. Choices appear in the main window’s activity log.</p>
                 <textarea rows="4" placeholder="Shortcuts work while you type here, too."></textarea>
                 break;
             case "mica":
                 <h1>Mica</h1>
-                <p>The page is transparent, so Windows 11 shows the Mica material behind it, tinted by your wallpaper. On older Windows the window keeps its background colour.</p>
+                <p>The page is transparent, so Windows 11 shows the Mica material behind it, tinted by your wallpaper. Elsewhere the window keeps its background colour.</p>
                 <div class="glass">A surface at 60% opacity</div>
                 break;
             default:

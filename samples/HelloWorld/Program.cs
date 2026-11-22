@@ -9,7 +9,7 @@ public sealed class AppState
     public bool Shout { get; set; }
     public bool Busy { get; set; }
     public List<string> Recent { get; } = [];
-    /// <summary>Windows draws the title bar (--system-frame); otherwise the page draws its own.</summary>
+    /// <summary>The system draws the title bar (--system-frame); otherwise the page draws its own.</summary>
     public bool SystemFrame { get; init; }
 }
 

@@ -9,13 +9,13 @@
             <dt>Idle for</dt><dd data-signal-text="idle" data-info="idle">—</dd>
         </dl>
         <label class="switch" data-info="prevent-sleep"><input type="checkbox" name="keepAwake" checked="@State.KeepAwake" /><span class="track"></span>Keep the computer awake</label>
-        <p class="muted">Lock the screen (Win+L), sleep, or plug in a charger: the events appear in the log.</p>
+        <p class="muted">Lock the screen, sleep, or plug in a charger: the events appear in the log.</p>
     </section>
 
     <section class="card" data-info="startup">
         <header><h2>Start at sign-in</h2><code>Startup.Enabled</code></header>
         <label class="switch" data-info="startup"><input type="checkbox" name="startup" checked="@Startup.Enabled" /><span class="track"></span>Start Helix Showcase when I sign in</label>
-        <p class="muted">Adds the executable to your user’s Run key. Turning it off in Task Manager shows here too.</p>
+        <p class="muted">@(OperatingSystem.IsWindows() ? "Adds the executable to your user’s Run key. Turning it off in Task Manager shows here too." : "Writes an autostart entry (a .desktop file) for your user.")</p>
     </section>
 
     <section class="card" data-info="single-instance">

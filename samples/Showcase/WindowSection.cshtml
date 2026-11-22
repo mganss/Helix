@@ -11,31 +11,31 @@
         <input id="window-title" name="windowTitle" value="@State.WindowTitle" autocomplete="off" maxlength="80" data-info="window-title" />
         <label for="zoom">Zoom <output>@((State.Zoom * 100).ToString("0"))%</output></label>
         <input id="zoom" name="zoom" type="range" min="0.5" max="1.5" step="0.05" value="@State.Zoom.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-info="zoom" />
-        <label class="switch" data-info="topmost"><input type="checkbox" name="topmost" checked="@State.Topmost" /><span class="track"></span>Always on top</label>
+        <label class="switch" data-info="topmost" aria-disabled="@Features.Off("topmost")"><input type="checkbox" name="topmost" checked="@State.Topmost" disabled="@(Features.Off("topmost") is not null)" /><span class="track"></span>Always on top</label>
         <dl class="facts"><dt>Bounds</dt><dd data-signal-text="bounds">—</dd></dl>
     </section>
 
     <section class="card" data-info="window-ops">
         <header><h2>Position and state</h2><code>SetBounds</code></header>
         <div class="button-grid">
-            <button type="button" class="secondary" on:click="windowOp" data-value-op="center" data-info="window-ops">Center</button>
+            <button type="button" class="secondary" on:click="windowOp" data-value-op="center" data-info="center" aria-disabled="@Features.Off("center")">Center</button>
             <button type="button" class="secondary" on:click="windowOp" data-value-op="size" data-info="window-ops">1280 × 820</button>
             <button type="button" class="secondary" on:click="windowOp" data-value-op="maximize" data-info="window-ops">Maximize</button>
             <button type="button" class="secondary" on:click="windowOp" data-value-op="minimize" data-info="minimize">Minimize for 2 s</button>
             <button type="button" class="secondary" on:click="windowOp" data-value-op="hide" data-info="hide">Hide for 2 s</button>
-            <button type="button" class="secondary" on:click="windowOp" data-value-op="flash" data-info="flash">Flash in 3 s</button>
+            <button type="button" class="secondary" on:click="windowOp" data-value-op="flash" data-info="flash" aria-disabled="@Features.Off("flash")">Flash in 3 s</button>
         </div>
-        <p class="muted">The title bar is the page’s own: drag it, double-click it, snap with Win+Arrow or open the system menu with Alt+Space.</p>
+        <p class="muted">The title bar is the page’s own: drag it, double-click it, snap it or open the window menu with Alt+Space.</p>
     </section>
 
     <section class="card wide" data-info="more-windows">
         <header><h2>More windows</h2><code>Open · ShowDialogAsync</code></header>
         <div class="window-tiles">
-            <button type="button" class="tile" on:click="openWindow" data-value-kind="toplevel" data-info="window-toplevel"><i class="icon" aria-hidden="true">&#xE8A7;</i><b>Top-level</b><span>Own taskbar button</span></button>
-            <button type="button" class="tile" on:click="openWindow" data-value-kind="owned" data-info="window-owned"><i class="icon" aria-hidden="true">&#xE8A9;</i><b>Owned</b><span>Stays above this one</span></button>
-            <button type="button" class="tile" on:click="openWindow" data-value-kind="dialog" data-info="window-dialog"><i class="icon" aria-hidden="true">&#xE8BD;</i><b>Modal dialog</b><span>Disables this window</span></button>
-            <button type="button" class="tile" on:click="openWindow" data-value-kind="menu" data-info="window-menu"><i class="icon" aria-hidden="true">&#xE700;</i><b>Native menu bar</b><span>Windows-drawn frame</span></button>
-            <button type="button" class="tile" on:click="openWindow" data-value-kind="mica" data-info="window-mica"><i class="icon" aria-hidden="true">&#xE790;</i><b>Mica backdrop</b><span>Windows 11 material</span></button>
+            <button type="button" class="tile" on:click="openWindow" data-value-kind="toplevel" data-info="window-toplevel"><i class="icon i-new-window" aria-hidden="true"></i><b>Top-level</b><span>Own taskbar button</span></button>
+            <button type="button" class="tile" on:click="openWindow" data-value-kind="owned" data-info="window-owned"><i class="icon i-windows" aria-hidden="true"></i><b>Owned</b><span>Stays above this one</span></button>
+            <button type="button" class="tile" on:click="openWindow" data-value-kind="dialog" data-info="window-dialog"><i class="icon i-dialog" aria-hidden="true"></i><b>Modal dialog</b><span>Disables this window</span></button>
+            <button type="button" class="tile" on:click="openWindow" data-value-kind="menu" data-info="window-menu"><i class="icon i-menu" aria-hidden="true"></i><b>Native menu bar</b><span>System-drawn frame</span></button>
+            <button type="button" class="tile" on:click="openWindow" data-value-kind="mica" data-info="window-mica" aria-disabled="@Features.Off("window-mica")"><i class="icon i-droplet" aria-hidden="true"></i><b>Mica backdrop</b><span>Windows 11 material</span></button>
         </div>
         <p class="muted"><b>@State.OpenWindows</b> other window@(State.OpenWindows == 1 ? "" : "s") open@(State.DialogResult is null ? "" : $" · the dialog returned “{State.DialogResult}”")</p>
     </section>
@@ -47,6 +47,6 @@
             <dt>Accent</dt><dd><span class="swatch large" aria-hidden="true"></span>@theme.AccentColor</dd>
             <dt>High contrast</dt><dd>@(theme.HighContrast ? "on" : "off")</dd>
         </dl>
-        <p class="muted">Switch Windows between light and dark mode, or change the accent colour: the page follows at once.</p>
+        <p class="muted">Switch the system between light and dark mode, or change the accent colour: the page follows at once.</p>
     </section>
 </div>

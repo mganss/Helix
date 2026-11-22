@@ -5,7 +5,7 @@
 body { margin: 0; border: 1px solid #363e4b; width: var(--window-client-width, 100%); height: var(--window-client-height, 100vh); display: flex; flex-direction: column; overflow: hidden; }
 .content { flex: 1; overflow: auto; scrollbar-color: #364255 transparent; }
 [data-window-active="false"] body { border-color: #242a33; }
-/* With --system-frame, Windows draws the title bar and border. */
+/* With --system-frame, the system draws the title bar and border. */
 body.system-frame { border: 0; }
 .titlebar { flex: none; width: 100%; height: 44px; display: flex; align-items: center; padding-left: 18px; background: #181e27; app-region: drag; -webkit-app-region: drag; window-drag: drag; user-select: none; }
 .brand { font-size: 12px; letter-spacing: .08em; color: #aab8cc; flex: 1; }

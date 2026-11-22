@@ -16,7 +16,7 @@
         {
             <p class="path" title="@State.LastPath">@State.LastPath</p>
             <div class="row">
-                <button type="button" class="ghost small" on:click="showInFolder" data-info="show-in-folder">Show in Explorer</button>
+                <button type="button" class="ghost small" on:click="showInFolder" data-info="show-in-folder">Show in folder</button>
             </div>
         }
     </section>
@@ -24,11 +24,11 @@
     <section class="card" data-info="context-menu">
         <header><h2>Context menus</h2><code>ShowMenuAsync</code></header>
         <div class="file-card" tabindex="0" on:contextmenu="contextMenu" data-info="context-menu">
-            <i class="icon" aria-hidden="true">&#xE8A5;</i>
+            <i class="icon i-document" aria-hidden="true"></i>
             <div><b>Quarterly report.md</b><span>@(State.Pinned ? "Pinned · " : "")Right-click me</span></div>
-            <button type="button" class="ghost icon-button" on:click.stop="contextMenu" aria-label="More options" data-info="context-menu">&#xE712;</button>
+            <button type="button" class="ghost icon-button" on:click.stop="contextMenu" aria-label="More options" data-info="context-menu"><i class="icon i-more" aria-hidden="true"></i></button>
         </div>
-        <p class="muted">Native Win32 menus with shortcuts, check marks, a disabled entry and a submenu, drawn dark in dark mode.</p>
+        <p class="muted">Native menus with shortcuts, check marks, a disabled entry and a submenu, in the system’s light or dark style.</p>
     </section>
 
     <section class="card" data-info="tray">
@@ -36,12 +36,12 @@
         <div class="row wrap">
             @if (State.HasTray)
             {
-                <button type="button" class="secondary" on:click="tray" data-value-op="balloon" data-info="tray-balloon">Show a balloon</button>
-                <button type="button" class="ghost" on:click="tray" data-value-op="remove" data-info="tray">Remove</button>
+                <button type="button" class="secondary" on:click="tray" data-value-op="balloon" data-info="tray-balloon" aria-disabled="@Features.Off("tray-balloon")">Show a balloon</button>
+                <button type="button" class="ghost" on:click="tray" data-value-op="remove" data-info="tray" aria-disabled="@Features.Off("tray")">Remove</button>
             }
             else
             {
-                <button type="button" on:click="tray" data-value-op="add" data-info="tray">Add a tray icon</button>
+                <button type="button" on:click="tray" data-value-op="add" data-info="tray" aria-disabled="@Features.Off("tray")">Add a tray icon</button>
             }
         </div>
         <p class="muted">@(State.HasTray ? "Click the icon in the notification area, or right-click it for its menu." : "The icon uses the window’s icon unless you pass .ico bytes.")</p>
@@ -53,11 +53,11 @@
             @if (State.HasHotKey)
             {
                 <span class="keys"><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>H</kbd> is registered</span>
-                <button type="button" class="ghost" on:click="hotkey" data-info="hotkey">Unregister</button>
+                <button type="button" class="ghost" on:click="hotkey" data-info="hotkey" aria-disabled="@Features.Off("hotkey")">Unregister</button>
             }
             else
             {
-                <button type="button" on:click="hotkey" data-info="hotkey">Register Ctrl+Alt+H</button>
+                <button type="button" on:click="hotkey" data-info="hotkey" aria-disabled="@Features.Off("hotkey")">Register Ctrl+Alt+H</button>
             }
         </div>
         <p class="muted">Minimize this window or switch to another app, then press the keys: the window comes back.</p>
@@ -96,7 +96,7 @@
         <header><h2>Shell</h2><code>Shell.Open</code></header>
         <div class="row wrap">
             <a class="button secondary" href="https://github.com/mganss/Helix" data-info="links">Open a link</a>
-            <button type="button" class="secondary" on:click="shell" data-value-op="notepad" data-info="shell-open">Start Notepad</button>
+            <button type="button" class="secondary" on:click="shell" data-value-op="document" data-info="shell-open">Open a text file</button>
             <button type="button" class="secondary" on:click="shell" data-value-op="trash" data-info="trash">Create and trash a file</button>
         </div>
         <p class="muted">Links open in the default browser after <code>LinkOpening</code> has seen them.</p>

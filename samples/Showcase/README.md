@@ -16,6 +16,8 @@ dotnet run --project samples/Showcase
 | Files & data | Dropping files in and dragging them out, file inputs, clipboard text, HTML, images and files, find in page, printing and PDF |
 | System & tools | Power and session events, idle time, keep awake, start at sign-in, single instance and a `helix-showcase:` protocol, tracing |
 
-The info panel is the app's only page script: `assets/info.js` is a Helix hook that fetches the descriptions from `/api/features.json`, which `Features.cs` serves with `MapResources`. Everything else is Razor views and C# handlers (`App.cs`, `App.Desktop.cs`).
+The info panel is the app's only page script: `assets/info.js` is a Helix hook that fetches the descriptions from `/api/features.json`, which `Features.cs` serves with `MapResources`. Everything else is Razor views and C# handlers (`App.cs`, `App.Desktop.cs`). The icons are SVG drawings in `assets/app.css`, so they look the same on Windows and Linux.
 
-Some features change your user account until you undo them: start at sign-in (the Run key), the `helix-showcase:` protocol, and the registration the first toast makes. Each has an off switch or an Unregister button in the app. Copying to the clipboard replaces its contents.
+It runs on Windows and Linux. Features this system lacks are dimmed and take no clicks, and the panel says where they work: the tray icon and the browser's find bar on Windows, Mica on Windows 11 22H2 and later, and window position, always on top, flashing and global hotkeys on Windows and on Linux under X11 (not Wayland).
+
+Some features change your user account until you undo them: start at sign-in (the Run key on Windows, an autostart entry on Linux), the `helix-showcase:` protocol, and the registration the first toast makes. Each has an off switch or an Unregister button in the app. Copying to the clipboard replaces its contents.

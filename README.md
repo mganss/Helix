@@ -47,7 +47,7 @@ Helix is designed to be easy for coding agents as well as people: the API is sma
 
 * File dialogs, message boxes, context menus, tray icons, global hotkeys, taskbar progress and badges
 * Windows toast notifications with buttons, text input and progress
-* Dropping files from Explorer and dragging files out to it
+* Dropping files from the file manager and dragging files out to it
 * Clipboard text, files, images and HTML; printing, print preview and PDF export; find in page
 * Single instance, custom URL protocols, start at sign-in, power and session events
 

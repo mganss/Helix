@@ -319,18 +319,21 @@ public static partial class App
         {
             switch (e["op"])
             {
-                case "notepad":
-                    Shell.Open("notepad.exe");
-                    state.Write("shell", "Started Notepad");
+                case "document":
+                    Directory.CreateDirectory(TempFolder);
+                    var note = Path.Combine(TempFolder, "Helix note.txt");
+                    File.WriteAllText(note, "Opened with the default text editor by Helix Showcase.");
+                    Shell.Open(note);
+                    state.Write("shell", "Opened " + Path.GetFileName(note));
                     break;
                 case "trash":
                     Directory.CreateDirectory(TempFolder);
                     var file = Path.Combine(TempFolder, $"Trash me {DateTime.Now:HHmmss}.txt");
-                    File.WriteAllText(file, "Moved to the Recycle Bin by Helix Showcase.");
+                    File.WriteAllText(file, "Moved to the trash by Helix Showcase.");
                     try
                     {
                         Shell.MoveToTrash(file);
-                        state.Write("shell", $"Moved {Path.GetFileName(file)} to the Recycle Bin");
+                        state.Write("shell", $"Moved {Path.GetFileName(file)} to the {(OperatingSystem.IsWindows() ? "Recycle Bin" : "trash")}");
                     }
                     catch (IOException ex) { state.Write("shell", ex.Message); }
                     break;

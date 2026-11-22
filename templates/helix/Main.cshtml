@@ -5,7 +5,7 @@
     public HelloWorld.AppState State { get; init; } = new();
 }
 <main id="content">
-    <span class="eyebrow">NATIVE WINDOWS. YOUR HTML.</span>
+    <span class="eyebrow">A NATIVE WINDOW. YOUR HTML.</span>
     <h1>@(State.Shout ? $"HELLO, {State.Name.ToUpperInvariant()}!" : $"Hello, {State.Name}.")</h1>
     <p>A small desktop window, built with Razor and WebView2.</p>
     <form action="greet" id="greeting">
