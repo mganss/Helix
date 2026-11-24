@@ -562,7 +562,7 @@ internal sealed unsafe partial class GtkHost : WindowHost
         {
             if (host is null || host.closed) { FinishError(request, "The window is closed."); return; }
             var uri = Utf8(webkit_uri_scheme_request_get_uri(request)) ?? "";
-            if (uri == DocumentUrl) { host.Respond(request, System.Text.Encoding.UTF8.GetBytes(host.html), 200, "text/html; charset=utf-8", "no-store"); return; }
+            if (uri == DocumentUrl) { Respond(request, System.Text.Encoding.UTF8.GetBytes(host.html), 200, "text/html; charset=utf-8", "no-store"); return; }
             if (!uri.StartsWith(Origin, StringComparison.Ordinal)) { host.Respond(request, ResourceResponse.NotFound); return; }
             var path = RequestPath(uri.AsSpan(Origin.Length));
             if (host.Resources?.Invoke(request, path) == true) return;
@@ -615,7 +615,7 @@ internal sealed unsafe partial class GtkHost : WindowHost
         }
         return rules;
     }
-    private void Respond(nint request, ReadOnlySpan<byte> bytes, int status, string contentType, string cacheControl) =>
+    private static void Respond(nint request, ReadOnlySpan<byte> bytes, int status, string contentType, string cacheControl) =>
         Respond(request, Stream(bytes), bytes.Length, status, contentType, cacheControl);
     private static void Respond(nint request, nint stream, long length, int status, string contentType, string cacheControl)
     {

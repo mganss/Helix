@@ -545,7 +545,7 @@ internal sealed unsafe partial class GtkHost
         internal int Index = -1;
     }
     private static GCHandle Wait(out Pending pending) { pending = new Pending(); return GCHandle.Alloc(pending); }
-    private void RunUntil(Pending pending)
+    private static void RunUntil(Pending pending)
     {
         while (!pending.Done) g_main_context_iteration(0, 1);
     }

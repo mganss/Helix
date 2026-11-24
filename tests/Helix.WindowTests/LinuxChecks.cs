@@ -146,8 +146,8 @@ internal static class LinuxChecks
         _ = Desktop.IdleTime;
         try { using (Desktop.PreventSleep("Helix window tests")) { } Pass("sleep inhibitor"); }
         catch (InvalidOperationException e) { Skip("sleep inhibitor", e.Message); }
-        var power = window.PowerRegistrations;
-        if (power.Suspend) Pass("power events"); else Skip("power events", "no logind on the system bus");
+        var (suspend, _) = window.PowerRegistrations;
+        if (suspend) Pass("power events"); else Skip("power events", "no logind on the system bus");
         try { window.ShowNotification(new("Helix", "Linux window tests") { Tag = "linux" }); window.RemoveNotification("linux"); Pass("notifications"); }
         catch (InvalidOperationException e) { Skip("notifications", e.Message); }
         if (await window.X11ReportForTest() is { } x11)
@@ -245,17 +245,17 @@ internal static class LinuxChecks
         var target = await OpenChild(script, "droptarget");
         target.SetBounds(new WindowBounds(680, 40, 420, 300));
         await Until(() => Near(window.Bounds, new(0, 0, 640, 560)) && Near(target.Bounds, new(680, 40, 420, 300)), () => $"windows side by side: {window.Bounds}, {target.Bounds}");
-        var source = await Center(window, "dragsource");
-        var zone = await Center(target, "zone");
+        var (sourceX, sourceY) = await Center(window, "dragsource");
+        var (zoneX, zoneY) = await Center(target, "zone");
         state.DraggedOut = "";
         droppedPaths = null;
-        TestX11.Move(source.X, source.Y);
+        TestX11.Move(sourceX, sourceY);
         await Task.Delay(200);
         TestX11.Button(true);
-        for (var i = 1; i <= 6; i++) { TestX11.Move(source.X + i * 4, source.Y); await Task.Delay(40); } // past the drag threshold: dragstart
+        for (var i = 1; i <= 6; i++) { TestX11.Move(sourceX + i * 4, sourceY); await Task.Delay(40); } // past the drag threshold: dragstart
         await Task.Delay(400); // the handler starts GTK's drag
-        for (var i = 1; i <= 20; i++) { TestX11.Move(source.X + (zone.X - source.X) * i / 20, source.Y + (zone.Y - source.Y) * i / 20); await Task.Delay(40); }
-        for (var i = 0; i < 10; i++) { TestX11.Move(zone.X + i % 3, zone.Y); await Task.Delay(40); } // hover, as a hand does
+        for (var i = 1; i <= 20; i++) { TestX11.Move(sourceX + (zoneX - sourceX) * i / 20, sourceY + (zoneY - sourceY) * i / 20); await Task.Delay(40); }
+        for (var i = 0; i < 10; i++) { TestX11.Move(zoneX + i % 3, zoneY); await Task.Delay(40); } // hover, as a hand does
         TestX11.Button(false);
         await Until(() => droppedPaths is not null, () => $"The drop reached no handler (the drag ended with {state.DraggedOut}).");
         Require(droppedPaths!.Select(Path.GetFileName).SequenceEqual(["first.txt", "second file.txt"]) && droppedPaths!.All(File.Exists),
@@ -351,10 +351,10 @@ internal static class LinuxChecks
             return new Release(() => { XUngrabKey(Display, code, 1 | 4 | 8, root); XSync(Display, 0); });
         }
         private sealed class Release(Action release) : IDisposable { public void Dispose() => release(); }
-        [DllImport("libX11.so.6")] private static extern nint XOpenDisplay(string? name);
+        [DllImport("libX11.so.6")] private static extern nint XOpenDisplay([MarshalAs(UnmanagedType.LPUTF8Str)] string? name);
         [DllImport("libX11.so.6")] private static extern int XFlush(nint display);
         [DllImport("libX11.so.6")] private static extern int XSync(nint display, int discard);
-        [DllImport("libX11.so.6")] private static extern nuint XStringToKeysym(string name);
+        [DllImport("libX11.so.6")] private static extern nuint XStringToKeysym([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
         [DllImport("libX11.so.6")] private static extern byte XKeysymToKeycode(nint display, nuint keysym);
         [DllImport("libX11.so.6")] private static extern nuint XDefaultRootWindow(nint display);
         [DllImport("libX11.so.6")] private static extern int XGrabKey(nint display, int keycode, uint modifiers, nuint window, int ownerEvents, int pointerMode, int keyboardMode);

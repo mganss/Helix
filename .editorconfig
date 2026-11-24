@@ -7,6 +7,8 @@ dotnet_diagnostic.CA1806.severity = none
 dotnet_diagnostic.IDE0350.severity = none
 # ToArray() and ToList() read more plainly than a collection expression with a spread, [.. items].
 dotnet_diagnostic.IDE0305.severity = none
+# Newer IDEs offer [with(StringComparer.Ordinal)] for new(StringComparer.Ordinal), which C# 14 rejects as a preview feature.
+dotnet_diagnostic.IDE0028.severity = none
 
 [tests/**.cs]
 # Test projects are not AOT-published, so classic DllImport and ComImport are fine there.

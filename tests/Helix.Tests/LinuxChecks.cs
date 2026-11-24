@@ -28,7 +28,7 @@ internal static class LinuxChecks
             "Drag regions must be read from style sheet text: " + string.Join("; ", regions));
         check(AppIdentity.SafeName("a:b/c\\d*e?f\"g<h>i|j\u0001") == "a_b_c_d_e_f_g_h_i_j_", "App names must lose the characters Windows refuses, on every platform.");
         // Before GTK starts, the window system GDK will choose: GDK_BACKEND, else Wayland where its socket exists.
-        var saved = (Backend: Environment.GetEnvironmentVariable("GDK_BACKEND"), Display: Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"), Runtime: Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"));
+        var (savedBackend, savedDisplay, savedRuntime) = (Environment.GetEnvironmentVariable("GDK_BACKEND"), Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"), Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"));
         var runtime = Directory.CreateTempSubdirectory("helix-runtime").FullName;
         try
         {
@@ -46,9 +46,9 @@ internal static class LinuxChecks
         }
         finally
         {
-            Environment.SetEnvironmentVariable("GDK_BACKEND", saved.Backend);
-            Environment.SetEnvironmentVariable("WAYLAND_DISPLAY", saved.Display);
-            Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", saved.Runtime);
+            Environment.SetEnvironmentVariable("GDK_BACKEND", savedBackend);
+            Environment.SetEnvironmentVariable("WAYLAND_DISPLAY", savedDisplay);
+            Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", savedRuntime);
             Directory.Delete(runtime, recursive: true);
         }
         check(LinuxShell.IsUri("helix-showcase:hello") && LinuxShell.IsUri("https://example.com") && LinuxShell.IsUri("mailto:a@b.c")
