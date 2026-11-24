@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace Helix;
 
 /// <summary>What triggered an action: an <c>on:</c> attribute or a form submit.</summary>
@@ -9,35 +7,39 @@ public sealed class HelixEvent
 {
     private static readonly Dictionary<string, string> Empty = new(StringComparer.Ordinal);
 
-    internal HelixEvent(JsonElement values, JsonElement detail)
+    internal HelixEvent(JsonValue values, JsonValue? detail)
     {
-        if (values.ValueKind == JsonValueKind.Object)
+        if (values.Kind == JsonKind.Object)
         {
             var map = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var property in values.EnumerateObject())
+            foreach (var (name, value) in values.Properties)
             {
                 // Several fields with one name (checkbox groups, multi-selects) arrive as an array: the first is the value.
-                if (property.Value.ValueKind == JsonValueKind.Array)
+                if (value.Kind == JsonKind.Array)
                 {
-                    string[] all = [.. property.Value.EnumerateArray().Select(Text)];
-                    (multiple ??= new(StringComparer.Ordinal))[property.Name] = all;
-                    map[property.Name] = all.Length > 0 ? all[0] : "";
+                    var all = value.Texts();
+                    (multiple ??= new(StringComparer.Ordinal))[name] = all;
+                    map[name] = all.Length > 0 ? all[0] : "";
                 }
-                else map[property.Name] = Text(property.Value);
+                else map[name] = value.Text();
             }
             Values = map;
         }
         else Values = Empty;
-        if (detail.ValueKind != JsonValueKind.Object) return;
+        if (detail is not { Kind: JsonKind.Object }) return;
         Type = String(detail, "type") ?? "";
         Key = String(detail, "key");
         Code = String(detail, "code");
         Value = String(detail, "value");
-        Checked = detail.TryGetProperty("checked", out var check) && check.ValueKind is JsonValueKind.True or JsonValueKind.False ? check.GetBoolean() : null;
-        Open = detail.TryGetProperty("open", out var open) && open.ValueKind is JsonValueKind.True or JsonValueKind.False ? open.GetBoolean() : null;
+        Checked = detail["checked"] is { Kind: JsonKind.True or JsonKind.False } check ? check.GetBoolean() : null;
+        Open = detail["open"] is { Kind: JsonKind.True or JsonKind.False } open ? open.GetBoolean() : null;
         Hook = String(detail, "hook");
-        if (detail.TryGetProperty("files", out var files) && files.ValueKind == JsonValueKind.Array)
-            Files = [.. files.EnumerateArray().Select(file => file.GetString() ?? "").Where(path => path.Length > 0)];
+        if (detail["files"] is { Kind: JsonKind.Array } files)
+        {
+            var paths = new List<string>();
+            foreach (var file in files.Items) if (file.GetString() is { Length: > 0 } path) paths.Add(path);
+            Files = paths;
+        }
         Ctrl = Bool(detail, "ctrl"); Shift = Bool(detail, "shift"); Alt = Bool(detail, "alt"); Meta = Bool(detail, "meta");
         Button = (int)Number(detail, "button");
         ClientX = Number(detail, "clientX"); ClientY = Number(detail, "clientY");
@@ -76,15 +78,7 @@ public sealed class HelixEvent
     public double ScreenX { get; }
     public double ScreenY { get; }
 
-    private static string Text(JsonElement e) => e.ValueKind switch
-    {
-        JsonValueKind.String => e.GetString() ?? "",
-        JsonValueKind.Null or JsonValueKind.Undefined => "",
-        _ => e.GetRawText()
-    };
-    private static string? String(JsonElement e, string name) =>
-        e.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-    private static bool Bool(JsonElement e, string name) => e.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
-    private static double Number(JsonElement e, string name) =>
-        e.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetDouble() : 0;
+    private static string? String(JsonValue e, string name) => e[name] is { Kind: JsonKind.String } value ? value.GetString() : null;
+    private static bool Bool(JsonValue e, string name) => e[name] is { Kind: JsonKind.True };
+    private static double Number(JsonValue e, string name) => e[name] is { Kind: JsonKind.Number } value ? value.GetDouble() : 0;
 }

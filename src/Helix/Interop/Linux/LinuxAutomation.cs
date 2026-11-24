@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Text.Json;
 using static Helix.Interop.Linux.Gtk;
 
 namespace Helix.Interop.Linux;
@@ -16,7 +15,7 @@ internal sealed unsafe partial class LinuxAutomation : IDisposable
     private readonly int port;
     private readonly nint window;
     private GioSocket? socket;
-    private static readonly Queue<(LinuxAutomation Owner, int Id, string Method, JsonElement Parameters)> commands = [];
+    private static readonly Queue<(LinuxAutomation Owner, int Id, string Method, JsonValue Parameters)> commands = [];
 
     private LinuxAutomation(nint listener, int port, nint window)
     {
@@ -152,11 +151,10 @@ internal sealed unsafe partial class LinuxAutomation : IDisposable
                 default: continue;
             }
             if (!final) continue;
-            using var document = JsonDocument.Parse(message.ToArray());
+            var root = JsonValue.Parse(Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length));
             message.SetLength(0);
-            var root = document.RootElement;
-            var parameters = root.TryGetProperty("params", out var p) ? p.Clone() : default;
-            lock (commands) commands.Enqueue((this, root.GetProperty("id").GetInt32(), root.GetProperty("method").GetString() ?? "", parameters));
+            var parameters = root["params"] ?? JsonValue.Null;
+            lock (commands) commands.Enqueue((this, root.Get("id").GetInt32(), root.Get("method").GetString() ?? "", parameters));
             g_idle_add((nint)(delegate* unmanaged[Cdecl]<nint, int>)&RunCommands, 0);
         }
     }
@@ -178,21 +176,21 @@ internal sealed unsafe partial class LinuxAutomation : IDisposable
     {
         while (true)
         {
-            (LinuxAutomation Owner, int Id, string Method, JsonElement Parameters) command;
+            (LinuxAutomation Owner, int Id, string Method, JsonValue Parameters) command;
             lock (commands) { if (commands.Count == 0) return 0; command = commands.Dequeue(); }
             try { command.Owner.Run(command.Id, command.Method, command.Parameters); }
             catch (Exception e) { command.Owner.Error(command.Id, e.Message); }
         }
     }
     private GtkHost? Host => GtkHost.ForAutomation(window);
-    private void Run(int id, string method, JsonElement parameters)
+    private void Run(int id, string method, JsonValue parameters)
     {
         if (Host is not { } host) { Error(id, "The window is closed."); return; }
         switch (method)
         {
             case "Runtime.enable" or "Page.enable" or "Runtime.disable" or "Page.disable": Reply(id, "{}"); break;
-            case "Runtime.evaluate": Evaluate(host, id, parameters.GetProperty("expression").GetString() ?? ""); break;
-            case "Input.insertText": Script(host, id, "document.execCommand('insertText', false, " + Quote(parameters.GetProperty("text").GetString() ?? "") + ")"); break;
+            case "Runtime.evaluate": Evaluate(host, id, parameters.Get("expression").GetString() ?? ""); break;
+            case "Input.insertText": Script(host, id, "document.execCommand('insertText', false, " + Quote(parameters.Get("text").GetString() ?? "") + ")"); break;
             case "Input.dispatchKeyEvent": Key(host, id, parameters); break;
             case "Input.dispatchMouseEvent": Mouse(host, id, parameters); break;
             case "Page.captureScreenshot": Screenshot(host, id); break;
@@ -258,12 +256,12 @@ internal sealed unsafe partial class LinuxAutomation : IDisposable
     }
 
     // Input: XTest under X11 moves the real pointer and presses real keys; elsewhere the page gets synthetic events.
-    private void Mouse(GtkHost host, int id, JsonElement p)
+    private void Mouse(GtkHost host, int id, JsonValue p)
     {
-        var type = p.GetProperty("type").GetString();
-        double x = p.GetProperty("x").GetDouble(), y = p.GetProperty("y").GetDouble();
-        var button = p.TryGetProperty("button", out var b) ? b.GetString() : "none";
-        var clicks = p.TryGetProperty("clickCount", out var c) ? c.GetInt32() : 1;
+        var type = p.Get("type").GetString();
+        double x = p.Get("x").GetDouble(), y = p.Get("y").GetDouble();
+        var button = p["button"] is { } b ? b.GetString() : "none";
+        var clicks = p["clickCount"]?.GetInt32() ?? 1;
         if (X11.For(host.Surface) is { } x11)
         {
             var (rootX, rootY) = XTest.ToRoot(host, x11, x, y);
@@ -281,11 +279,11 @@ internal sealed unsafe partial class LinuxAutomation : IDisposable
             $" t.dispatchEvent(new MouseEvent('{kind}', o)); if ('{kind}' === 'mousedown' && t.focus) t.focus();" +
             $" if ('{kind}' === 'mouseup') {{ t.dispatchEvent(new MouseEvent({index} === 2 ? 'contextmenu' : 'click', o)); if ({clicks} === 2) t.dispatchEvent(new MouseEvent('dblclick', o)); }} }})()");
     }
-    private void Key(GtkHost host, int id, JsonElement p)
+    private void Key(GtkHost host, int id, JsonValue p)
     {
-        var type = p.GetProperty("type").GetString();
-        var key = p.TryGetProperty("key", out var k) ? k.GetString() ?? "" : "";
-        var modifiers = p.TryGetProperty("modifiers", out var m) ? m.GetInt32() : 0;
+        var type = p.Get("type").GetString();
+        var key = p["key"]?.GetString() ?? "";
+        var modifiers = p["modifiers"]?.GetInt32() ?? 0;
         if (X11.For(host.Surface) is { } x11 && XTest.KeySym(key) is { } name)
         {
             var down = type is "keyDown" or "rawKeyDown";
@@ -299,7 +297,7 @@ internal sealed unsafe partial class LinuxAutomation : IDisposable
         }
         if (type == "keyUp") { Script(host, id, $"document.activeElement?.dispatchEvent(new KeyboardEvent('keyup', {{key: {Quote(key)}, bubbles: true}}))"); return; }
         var init = $"{{key: {Quote(key)}, bubbles: true, cancelable: true, ctrlKey: {((modifiers & 2) != 0 ? "true" : "false")}, altKey: {((modifiers & 1) != 0 ? "true" : "false")}, shiftKey: {((modifiers & 8) != 0 ? "true" : "false")}, metaKey: {((modifiers & 4) != 0 ? "true" : "false")}}}";
-        var text = p.TryGetProperty("text", out var t) ? t.GetString() : null;
+        var text = p["text"]?.GetString();
         Script(host, id, $"(() => {{ const t = document.activeElement || document.body; if (t.dispatchEvent(new KeyboardEvent('keydown', {init}))" +
             (text is { Length: > 0 } && text != "\r" ? $" && t.dispatchEvent(new KeyboardEvent('keypress', {init}))) document.execCommand('insertText', false, {Quote(text)}); }})()"
             : key == "Enter" ? $") {{ const f = t.form; if (f && t.localName === 'input') f.requestSubmit(); else if (t.localName === 'button' || t.localName === 'a') t.click(); }} }})()" : ") {} })()"));
@@ -325,21 +323,20 @@ internal sealed unsafe partial class LinuxAutomation : IDisposable
     {
         if (text.StartsWith("console:", StringComparison.Ordinal))
         {
-            using var document = JsonDocument.Parse(text[8..]);
-            var root = document.RootElement;
-            var args = string.Join(",", root.GetProperty("args").EnumerateArray().Select(a => "{\"type\":\"string\",\"value\":" + Quote(a.GetString() ?? "") + "}"));
-            Send("{\"method\":\"Runtime.consoleAPICalled\",\"params\":{\"type\":" + Quote(root.GetProperty("type").GetString() ?? "log") + ",\"args\":[" + args + "]}}");
+            var root = JsonValue.Parse(text[8..]);
+            var args = new StringBuilder();
+            foreach (var a in root.Get("args").Items) args.Append(args.Length == 0 ? "" : ",").Append("{\"type\":\"string\",\"value\":").Append(Quote(a.GetString() ?? "")).Append('}');
+            Send("{\"method\":\"Runtime.consoleAPICalled\",\"params\":{\"type\":" + Quote(root.Get("type").GetString() ?? "log") + ",\"args\":[" + args + "]}}");
         }
         else if (text.StartsWith("exception:", StringComparison.Ordinal))
         {
-            using var document = JsonDocument.Parse(text[10..]);
-            var root = document.RootElement;
-            Send("{\"method\":\"Runtime.exceptionThrown\",\"params\":{\"exceptionDetails\":{\"text\":" + Quote(root.GetProperty("text").GetString() ?? "")
-                + ",\"exception\":{\"description\":" + Quote(root.GetProperty("description").GetString() ?? "") + "}}}}");
+            var root = JsonValue.Parse(text[10..]);
+            Send("{\"method\":\"Runtime.exceptionThrown\",\"params\":{\"exceptionDetails\":{\"text\":" + Quote(root.Get("text").GetString() ?? "")
+                + ",\"exception\":{\"description\":" + Quote(root.Get("description").GetString() ?? "") + "}}}}");
         }
     }
 
-    private static string Quote(string text) => "\"" + JsonEncodedText.Encode(text) + "\"";
+    private static string Quote(string text) => JsonValue.Quote(text);
     private static string N(double value) => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
     private void Reply(int id, string result) => Send("{\"id\":" + id + ",\"result\":" + result + "}");
     private void Error(int id, string message) => Send("{\"id\":" + id + ",\"error\":{\"code\":-32000,\"message\":" + Quote(message) + "}}");

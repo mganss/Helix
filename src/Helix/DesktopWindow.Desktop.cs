@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Text.Json;
 using Helix.Interop;
 
 namespace Helix;
@@ -193,7 +192,7 @@ public sealed partial class DesktopWindow : IWindowEvents
         if (paths.Count == 0) throw new ArgumentException("Pass at least one path.", nameof(paths));
         if ((allowed & (DragEffect.Copy | DragEffect.Move | DragEffect.Link)) == 0 || (allowed & ~(DragEffect.Copy | DragEffect.Move | DragEffect.Link)) != 0)
             throw new ArgumentOutOfRangeException(nameof(allowed), "Allow Copy, Move, Link, or a combination.");
-        var full = paths.Select(Path.GetFullPath).ToArray();
+        var full = FullPaths(paths);
         foreach (var path in full)
             if (!File.Exists(path) && !Directory.Exists(path)) throw new FileNotFoundException($"{path} does not exist.", path);
         if (headless is not null) { headless.Drag(new(full, allowed)); return headless.DragResult & allowed; }
@@ -490,6 +489,15 @@ public sealed partial class DesktopWindow : IWindowEvents
         try { action(); } catch (Exception e) { Report(e); }
     }
 
+    // A loop, not LINQ Select: Select over a sequence of a reference type is a generic virtual call in shared code, which
+    // brings the runtime type loader (about 100 KB) into the app.
+    internal static string[] FullPaths(IEnumerable<string> paths)
+    {
+        var full = new List<string>();
+        foreach (var path in paths) full.Add(Path.GetFullPath(path));
+        return full.ToArray();
+    }
+
     private void PostTheme()
     {
         var theme = SystemTheme.Current;
@@ -508,13 +516,13 @@ public sealed partial class DesktopWindow : IWindowEvents
         {
             var (normal, maximized) = Host.GetPlacement();
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            using var stream = File.Create(file);
-            using var writer = new Utf8JsonWriter(stream);
+            var writer = new JsonOutput();
             writer.WriteStartObject();
             writer.WriteNumber("left", normal.Left); writer.WriteNumber("top", normal.Top);
             writer.WriteNumber("right", normal.Right); writer.WriteNumber("bottom", normal.Bottom);
             writer.WriteBoolean("maximized", maximized);
             writer.WriteEndObject();
+            File.WriteAllText(file, writer.ToString());
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* Placement is a convenience. */ }
     }
@@ -523,11 +531,10 @@ public sealed partial class DesktopWindow : IWindowEvents
         if (PlacementFile() is not { } file || !File.Exists(file)) return;
         try
         {
-            using var document = JsonDocument.Parse(File.ReadAllBytes(file));
-            var root = document.RootElement;
-            var normal = new Win32.Rect { Left = root.GetProperty("left").GetInt32(), Top = root.GetProperty("top").GetInt32(), Right = root.GetProperty("right").GetInt32(), Bottom = root.GetProperty("bottom").GetInt32() };
-            host.RestorePlacement(normal, root.GetProperty("maximized").GetBoolean());
+            var root = JsonValue.Parse(File.ReadAllText(file));
+            var normal = new Win32.Rect { Left = root.Get("left").GetInt32(), Top = root.Get("top").GetInt32(), Right = root.Get("right").GetInt32(), Bottom = root.Get("bottom").GetInt32() };
+            host.RestorePlacement(normal, root.Get("maximized").GetBoolean());
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or MicroJson.ParserException or KeyNotFoundException or InvalidOperationException) { }
     }
 }

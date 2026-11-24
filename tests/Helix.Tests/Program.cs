@@ -1,6 +1,8 @@
 using Helix;
 using Helix.Tests.Views;
 
+// The stderr check below runs this program again to write through the native path.
+if (args is ["--write-stderr", var line]) { StandardError.Write(line); return; }
 var checks = 0;
 void Check(bool condition, string message) { checks++; if (!condition) throw new Exception(message); }
 var dangerous = "\"><script>alert('&')</script>";
@@ -367,13 +369,46 @@ wiredSession.Invoke("status");
 wiredSession.Invoke("refresh");
 Check(wiredErrors.Count == 0 && Codes().EndsWith("unknown-action/cancel/nope/; unknown-region//statsu2", StringComparison.Ordinal) && wiredSession.Diagnostics.Count == 5,
     "Unknown actions are diagnostics, not errors, and each mistake is reported once: " + Codes() + " " + string.Join("; ", wiredErrors));
-var stderr = Console.Error;
 var written = new StringWriter();
 var silent = new DesktopWindow(new WindowOptions(), () => Task.FromResult(""));
-Console.SetError(written);
+StandardError.Capture = written.Write;
 try { silent.Diagnose(DesktopWindow.UnknownAction("x")); silent.Diagnose(DesktopWindow.UnknownAction("x")); }
-finally { Console.SetError(stderr); }
+finally { StandardError.Capture = null; }
 Check(written.ToString() == "Helix: error unknown-action: Unknown action 'x'. Register it with On or MapAction." + Environment.NewLine, "Without a subscriber, a diagnostic is written to stderr once: " + written);
+// Not Console.Error, which would pull System.Console and its encodings into every app: the bytes reach a redirected stderr as UTF-8.
+var errorText = "Helix: é ✓ 😀" + Environment.NewLine;
+using (var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, ["--write-stderr", errorText])
+    { RedirectStandardError = true, StandardErrorEncoding = System.Text.Encoding.UTF8 })!)
+{
+    var errorOutput = child.StandardError.ReadToEnd();
+    child.WaitForExit();
+    Check(errorOutput == errorText, "StandardError writes UTF-8 to a redirected stderr: " + errorOutput);
+}
+// The page's messages are read with MicroJson's pull reader and written with its writer, not System.Text.Json (see Json.cs).
+var parsed = JsonValue.Parse("{\"a\":[1,2.5,\"x\\u00e9\\n\\ud83d\\ude00\",true,null],\"b\":{\"c\":-3e2},\"a\":\"last\"}");
+var parsedArray = parsed.Properties[0].Value;
+Check(parsed["a"]!.GetString() == "last" && parsed.Properties.Count == 3 && parsed["missing"] is null, "With duplicate names the last wins, as in the page.");
+Check(parsedArray.Items.Count == 5 && parsedArray.Items[1].GetDouble() == 2.5 && parsedArray.Texts() is ["1", "2.5", "xé\n😀", "true", ""],
+    "Arrays, numbers, escapes and surrogate pairs read as form text: " + string.Join("|", parsedArray.Texts()));
+Check(parsed.Get("b").Get("c").GetInt32() == -300 && parsed.Get("b").Get("c").GetInt64() == -300, "Numbers with exponents.");
+Check(parsed.ToJson() == "{\"a\":[1,2.5,\"xé\\n😀\",true,null],\"b\":{\"c\":-300},\"a\":\"last\"}", "Values are written back as JSON: " + parsed.ToJson());
+Check(JsonValue.Quote("\"\\\u0001\t</script>") == "\"\\\"\\\\\\u0001\\t</script>\"", "Strings are quoted for JSON and JavaScript: " + JsonValue.Quote("\"\\\u0001\t</script>"));
+try { parsedArray.Items[1].GetInt32(); throw new Exception("2.5 read as an int."); } catch (InvalidOperationException) { checks++; }
+try { parsed.Get("missing"); throw new Exception("A missing property was found."); } catch (KeyNotFoundException) { checks++; }
+foreach (var invalid in (string[])["", "{", "[1,]", "{\"a\":1}x", "'a'", "01", "NaN", "{\"a\" 1}", new string('[', 33) + new string(']', 33)])
+{
+    try { JsonValue.Parse(invalid, maxDepth: 32); throw new Exception("Invalid JSON was accepted: " + invalid); }
+    catch (MicroJson.ParserException) { checks++; }
+}
+// The JsonElement overloads convert at the edge, so only apps that call them link System.Text.Json.
+var element = DesktopWindow.ToElement(parsed);
+Check(element.GetProperty("b").GetProperty("c").GetInt32() == -300 && DesktopWindow.FromElement(element)!.ToJson() == parsed.ToJson()
+    && DesktopWindow.FromElement(default) is null && DesktopWindow.ToElement(null).ValueKind == System.Text.Json.JsonValueKind.Undefined, "JsonElement round trip.");
+var echoed = new List<string>();
+var elementWindow = new DesktopWindow(new WindowOptions(), () => Task.FromResult(""));
+elementWindow.MapAction("echo", (value, _) => { echoed.Add(value.GetRawText()); return ValueTask.FromResult(value); });
+Helix.Testing.HelixTestSession.Start(elementWindow).Invoke("echo", new Dictionary<string, string> { ["name"] = "Ada é" });
+Check(echoed is ["{\"name\":\"Ada é\"}"], "A JsonElement action receives the page's values: " + string.Join("; ", echoed));
 
 // Tracing: off without a subscriber (nothing traced or held). With one, each invocation, render and effects application is an
 // entry, correlated by render ID, with queue, handler and render-wait times and each invocation's outcome. Headless, renders

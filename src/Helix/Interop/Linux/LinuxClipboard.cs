@@ -71,13 +71,15 @@ internal static unsafe class LinuxClipboard
     }
     internal static void SetFiles(IEnumerable<string> paths)
     {
-        var uris = paths.Select(path => OnGtk(() =>
-        {
-            nint error = 0;
-            var uri = g_filename_to_uri(Path.GetFullPath(path), null, &error);
-            if (uri == 0) throw new ArgumentException($"{path} is not a valid path: {TakeError(error)}", nameof(paths));
-            return Take(uri);
-        })).ToArray();
+        var uris = new List<string>(); // Not LINQ Select, which brings the runtime type loader into the app.
+        foreach (var path in paths)
+            uris.Add(OnGtk(() =>
+            {
+                nint error = 0;
+                var uri = g_filename_to_uri(Path.GetFullPath(path), null, &error);
+                if (uri == 0) throw new ArgumentException($"{path} is not a valid path: {TakeError(error)}", nameof(paths));
+                return Take(uri);
+            }));
         SetBytes(("text/uri-list", Encoding.UTF8.GetBytes(string.Join("\r\n", uris) + "\r\n")),
             ("x-special/gnome-copied-files", Encoding.UTF8.GetBytes("copy\n" + string.Join("\n", uris))));
     }

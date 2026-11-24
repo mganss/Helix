@@ -46,7 +46,7 @@ Code that runs on one platform only is guarded with `OperatingSystem.IsWindows()
 - **Test changes in the browser.** When you change the bridge or the host, add a check to the window tests. Then break your change on purpose and confirm the check fails.
 - **Check what needs a person.** `dotnet run --project tests/Helix.WindowTests -c Release -- --manual` opens the probe page with buttons for features that need a person or particular hardware to look at (tray, toasts, printing, dialogs, native menus).
 - **Look at the result.** Use `helix-probe <exe> ... screenshot file.png` and open the image. Layout bugs only show there.
-- **Keep executables small.** There is no fixed limit, but compare `artifacts/size-report.json` before and after a change and mention size changes in the commit message. Keep code that only interactive windows use out of `WindowsHost` paths that `StaticWindow` reaches.
+- **Keep executables small.** There is no fixed limit, but compare `artifacts/size-report.json` before and after a change and mention size changes in the commit message. Keep code that only interactive windows use out of `WindowsHost` paths that `StaticWindow` reaches. Some code costs far more than it looks: `Console` (about 50 KB with its encodings), System.Text.Json (over 100 KB; Helix uses MicroJson), and generic code that Native AOT cannot resolve ahead of time, such as LINQ `Select` over a sequence of a reference type, LINQ over tuples, or a `ValueTask` of a reference type in a generic delegate, which brings in the runtime type loader (about 100 KB). Publish with `-p:IlcGenerateMstatFile=true` to see what an executable contains, and `-p:IlcGenerateDgmlFile=true` to see why.
 
 ## Conventions
 

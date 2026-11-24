@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
 
 namespace Helix;
 
@@ -65,16 +64,16 @@ public sealed partial class DesktopWindow
         foreach (var entry in entries) EmitTrace(entry);
     }
     // {start: true} from helix.startTrace(), or the page's time for a render ({render: id, time}) or effects ({effects: id, time}), in ms.
-    private void PageTrace(JsonElement value)
+    private void PageTrace(JsonValue value)
     {
-        if (value.TryGetProperty("start", out _)) { pageTrace = true; return; }
-        var key = value.TryGetProperty("render", out var render) ? render.GetInt64() : -value.GetProperty("effects").GetInt64();
+        if (value["start"] is not null) { pageTrace = true; return; }
+        var key = value["render"] is { } render ? render.GetInt64() : -value.Get("effects").GetInt64();
         if (awaitingPage is null || !awaitingPage.Remove(key, out var entry)) return;
         if (awaitingPage.Count == 0) awaitingPage = null; // Nothing stays allocated once tracing stops.
         EmitTrace(new HelixTraceEntry
         {
             Kind = entry.Kind, Id = entry.Id, Name = entry.Name, MarkupTime = entry.MarkupTime, Bytes = entry.Bytes, Effects = entry.Effects,
-            PageTime = TimeSpan.FromMilliseconds(Math.Max(0, value.GetProperty("time").GetDouble())),
+            PageTime = TimeSpan.FromMilliseconds(Math.Max(0, value.Get("time").GetDouble())),
         });
     }
 
@@ -89,9 +88,9 @@ public sealed partial class DesktopWindow
         catch (Exception e) { Report(e); }
     }
     // The page's copy, with durations in milliseconds and only the fields of the entry's kind.
-    private static void WriteTrace(Utf8JsonWriter w, HelixTraceEntry e)
+    private static void WriteTrace(JsonOutput w, HelixTraceEntry e)
     {
-        void Ms(string name, TimeSpan time) { w.WritePropertyName(name); w.WriteRawValue(HelixTraceEntry.Milliseconds(time, 3), skipInputValidation: true); }
+        void Ms(string name, TimeSpan time) => w.WriteNumber(name, Math.Round(Math.Max(0, time.Ticks) / (double)TimeSpan.TicksPerMillisecond, 3));
         w.WriteStartObject();
         w.WriteString("kind", e.Kind switch { TraceKind.Action => "action", TraceKind.Binding => "binding", TraceKind.Render => "render", _ => "effects" });
         w.WriteNumber("id", e.Id); w.WriteString("name", e.Name);

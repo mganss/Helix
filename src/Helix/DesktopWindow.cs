@@ -93,8 +93,9 @@ public sealed class HelixScriptException(string message, string? scriptStack) : 
 public sealed partial class DesktopWindow(WindowOptions options, Func<Task<string>> render)
 {
     // Actions receive the submitted values and, for on: attributes and submits, the event that triggered them.
-    private readonly Dictionary<string, Func<JsonElement, JsonElement, CancellationToken, ValueTask<JsonElement>>> actions = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, Action<JsonElement>> bindings = new(StringComparer.Ordinal);
+    // Task, not ValueTask: a ValueTask of a reference type in a generic delegate takes the runtime type loader into the app.
+    private readonly Dictionary<string, Func<JsonValue, JsonValue?, CancellationToken, Task<JsonValue?>>> actions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Action<JsonValue>> bindings = new(StringComparer.Ordinal);
     private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> work = new();
     private readonly CancellationTokenSource lifetime = new();
     // Touched only on the UI thread: invocations of one action queue behind each other; different actions run concurrently.
@@ -121,8 +122,8 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     private readonly List<HelixDiagnostic> hostDiagnostics = [];
     // Signals may be set from any thread. Values are JSON; the latest value per name wins.
     private readonly Lock signalLock = new();
-    private readonly Dictionary<string, string> signalValues = new(StringComparer.Ordinal);
-    private Dictionary<string, string> pendingSignals = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, JsonValue> signalValues = new(StringComparer.Ordinal);
+    private Dictionary<string, JsonValue> pendingSignals = new(StringComparer.Ordinal);
     private bool signalsScheduled;
     private nint handle;
     private int uiThread;
@@ -149,8 +150,16 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     /// <paramref name="concurrency"/> sets what an invocation does while an earlier one runs; an ignored one replies <c>null</c>.</summary>
     public void MapAction(string name, Func<JsonElement, CancellationToken, ValueTask<JsonElement>> action, Refresh refresh = default,
         ActionConcurrency concurrency = ActionConcurrency.Queue) =>
-        AddAction(name, (value, _, ct) => action(value, ct), refresh, concurrency);
-    private void AddAction(string name, Func<JsonElement, JsonElement, CancellationToken, ValueTask<JsonElement>> action, Refresh refresh,
+        AddAction(name, async (value, _, ct) => FromElement(await action(ToElement(value), ct)), refresh, concurrency);
+    // JsonElement appears only in the public overloads that take one, so apps that never call them leave System.Text.Json out.
+    internal static JsonElement ToElement(JsonValue? value)
+    {
+        if (value is null) return default;
+        using var document = JsonDocument.Parse(value.ToJson());
+        return document.RootElement.Clone();
+    }
+    internal static JsonValue? FromElement(JsonElement element) => element.ValueKind == JsonValueKind.Undefined ? null : JsonValue.Parse(element.GetRawText());
+    private void AddAction(string name, Func<JsonValue, JsonValue?, CancellationToken, Task<JsonValue?>> action, Refresh refresh,
         ActionConcurrency concurrency = ActionConcurrency.Queue, bool latest = false)
     {
         if (hasRun) throw new InvalidOperationException("Register actions before Run.");
@@ -165,7 +174,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     /// <summary>Handles <c>on:click="name"</c> (and any other <c>on:</c> attribute or form action) with the triggering event.
     /// Afterwards the page renders, or only the region named by <paramref name="refresh"/>, or nothing with <see cref="Refresh.None"/>.</summary>
     public void On(string name, Action<HelixEvent> handler, Refresh refresh = default) =>
-        AddAction(name, (value, detail, _) => { handler(new HelixEvent(value, detail)); return ValueTask.FromResult(default(JsonElement)); }, refresh);
+        AddAction(name, (value, detail, _) => { handler(new HelixEvent(value, detail)); return Task.FromResult<JsonValue?>(null); }, refresh);
     /// <summary>Asynchronous <see cref="On(string, Action{HelixEvent}, Refresh)"/>, with the same ordering and cancellation as actions.
     /// <paramref name="concurrency"/> sets what an invocation does while an earlier one runs.</summary>
     public void On(string name, Func<HelixEvent, CancellationToken, Task> handler, Refresh refresh = default, ActionConcurrency concurrency = ActionConcurrency.Queue) =>
@@ -174,7 +183,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     /// <see cref="ActionConcurrency.IgnoreWhileRunning"/>; different actions run concurrently.
     /// The token is cancelled by <see cref="CancelAction"/>, a <c>cancel/&lt;name&gt;</c> form action, or closing the window.</summary>
     public void MapAction(string name, Func<CancellationToken, Task> action, Refresh refresh = default, ActionConcurrency concurrency = ActionConcurrency.Queue) =>
-        MapAction(name, async (_, ct) => { await action(ct); return default; }, refresh, concurrency);
+        AddAction(name, async (_, _, ct) => { await action(ct); return null; }, refresh, concurrency);
     /// <summary>Handles an action whose newest invocation wins, such as a search: each invocation cancels the previous
     /// <paramref name="load"/>, and only the newest result reaches <paramref name="apply"/> (on the UI thread) and renders, even when
     /// a load ignores its token. <paramref name="load"/> returns a result and leaves UI state alone; it runs on the UI thread
@@ -197,7 +206,9 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     /// <summary>Binds a named field. Each change renders the page, or only the region named by <paramref name="refresh"/>,
     /// or nothing with <see cref="Refresh.None"/> (for frequent input; show its effect with a signal or a later refresh).
     /// <paramref name="update"/> sets when the field sends: on every edit, or with <see cref="BindingUpdate.Change"/> when it commits.</summary>
-    public void Bind(string name, Action<JsonElement> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input)
+    public void Bind(string name, Action<JsonElement> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) =>
+        AddBinding(name, value => setter(ToElement(value)), refresh, update);
+    private void AddBinding(string name, Action<JsonValue> setter, Refresh refresh, BindingUpdate update)
     {
         if (hasRun) throw new InvalidOperationException("Register bindings before Run.");
         if (update is not (BindingUpdate.Input or BindingUpdate.Change)) throw new ArgumentOutOfRangeException(nameof(update));
@@ -206,34 +217,26 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         if (update == BindingUpdate.Change) changeBindings.Add(name);
     }
     public void Bind(string name, Action<string> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) =>
-        Bind(name, (JsonElement e) => setter(Text(e)), refresh, update);
+        AddBinding(name, e => setter(e.Text()), refresh, update);
     /// <summary>Binds a number field or slider. Values that are not numbers yet (an empty field, a lone minus sign) are skipped.
     /// Write the parameter type: <c>Bind("volume", (double v) => ...)</c>.</summary>
     public void Bind(string name, Action<double> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) =>
-        Bind(name, (JsonElement e) => { if (Number(e) is { } value) setter(value); }, refresh, update);
+        AddBinding(name, e => { if (Number(e) is { } value) setter(value); }, refresh, update);
     /// <summary>Binds a field whose value is a whole number, such as a select of indexes.</summary>
     public void Bind(string name, Action<int> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) =>
-        Bind(name, (JsonElement e) => { if (Number(e) is { } value && value == Math.Floor(value) && value is >= int.MinValue and <= int.MaxValue) setter((int)value); }, refresh, update);
-    private static double? Number(JsonElement e) => e.ValueKind switch
+        AddBinding(name, e => { if (Number(e) is { } value && value == Math.Floor(value) && value is >= int.MinValue and <= int.MaxValue) setter((int)value); }, refresh, update);
+    private static double? Number(JsonValue e) => e.Kind switch
     {
-        JsonValueKind.Number => e.GetDouble(),
-        JsonValueKind.String when double.TryParse(e.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) => value,
+        JsonKind.Number => e.GetDouble(),
+        JsonKind.String when double.TryParse(e.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) => value,
         _ => null
     };
     /// <summary>Binds a <c>&lt;select multiple&gt;</c>: every selected option's value.</summary>
-    public void Bind(string name, Action<string[]> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) => Bind(name, (JsonElement e) => setter(
-        e.ValueKind == JsonValueKind.Array ? [.. e.EnumerateArray().Select(Text)] : e.ValueKind == JsonValueKind.String ? [e.GetString() ?? ""] : []), refresh, update);
+    public void Bind(string name, Action<string[]> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) => AddBinding(name, e => setter(
+        e.Kind == JsonKind.Array ? e.Texts() : e.Kind == JsonKind.String ? [e.GetString() ?? ""] : []), refresh, update);
     /// <summary>Binds a checkbox, or any field whose value is true/false.</summary>
-    public void Bind(string name, Action<bool> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) => Bind(name, (JsonElement e) => setter(
-        e.ValueKind == JsonValueKind.True || (e.ValueKind == JsonValueKind.String && e.GetString() is "true" or "on")), refresh, update);
-    private static string Text(JsonElement e) => e.ValueKind switch
-    {
-        JsonValueKind.String => e.GetString() ?? "",
-        JsonValueKind.True => "true",
-        JsonValueKind.False => "false",
-        JsonValueKind.Null or JsonValueKind.Undefined => "",
-        _ => e.GetRawText()
-    };
+    public void Bind(string name, Action<bool> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) => AddBinding(name, e => setter(
+        e.Kind == JsonKind.True || (e.Kind == JsonKind.String && e.GetString() is "true" or "on")), refresh, update);
 
     /// <summary>Cancels the running and queued invocations of an action.</summary>
     public Task CancelAction(string name) => OnUiAsync(() =>
@@ -283,17 +286,15 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
 
     /// <summary>Pushes a value to elements with <c>data-signal-text</c>, <c>-attr</c>, <c>-style</c> or <c>-class</c>, without rendering.
     /// Safe from any thread and at any rate: the latest value wins and the page applies changes once per frame.</summary>
-    public void Signal(string name, string? value) =>
-        SetSignal(name, value is null ? "null" : "\"" + JsonEncodedText.Encode(value) + "\"");
-    public void Signal(string name, double value) =>
-        SetSignal(name, double.IsFinite(value) ? value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "null");
-    public void Signal(string name, bool value) => SetSignal(name, value ? "true" : "false");
-    private void SetSignal(string name, string json)
+    public void Signal(string name, string? value) => SetSignal(name, JsonValue.String(value));
+    public void Signal(string name, double value) => SetSignal(name, double.IsFinite(value) ? JsonValue.Number(value) : JsonValue.Null);
+    public void Signal(string name, bool value) => SetSignal(name, JsonValue.Boolean(value));
+    private void SetSignal(string name, JsonValue value)
     {
         lock (signalLock)
         {
-            signalValues[name] = json;
-            pendingSignals[name] = json;
+            signalValues[name] = value;
+            pendingSignals[name] = value;
             if (signalsScheduled) return;
             signalsScheduled = true;
         }
@@ -301,7 +302,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     }
     private void FlushSignals()
     {
-        Dictionary<string, string> values;
+        Dictionary<string, JsonValue> values;
         lock (signalLock)
         {
             values = pendingSignals;
@@ -310,14 +311,14 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         }
         if (ready.Task.IsCompletedSuccessfully) PostSignals(values);
     }
-    private void PostSignals(Dictionary<string, string> values)
+    private void PostSignals(Dictionary<string, JsonValue> values)
     {
         if (values.Count == 0) return;
         Post(w =>
         {
             w.WriteString("kind", "signals");
             w.WriteStartObject("values");
-            foreach (var (key, json) in values) { w.WritePropertyName(key); w.WriteRawValue(json, skipInputValidation: true); }
+            foreach (var (key, value) in values) { w.WritePropertyName(key); w.WriteValue(value); }
             w.WriteEndObject();
         });
     }
@@ -355,7 +356,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
 
     public Task SendAsync(string name, JsonElement value) => OnUiAsync(() =>
     {
-        Post(writer => { writer.WriteString("kind", "event"); writer.WriteString("name", name); WriteValue(writer, value); });
+        Post(writer => { writer.WriteString("kind", "event"); writer.WriteString("name", name); writer.WritePropertyName("value"); writer.WriteValue(FromElement(value)); });
         return Task.CompletedTask;
     });
 
@@ -412,7 +413,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
             if (UnhandledException is { } handler) { handler(exception); return; }
             // Without a subscriber, errors must still be visible to whoever runs the app.
             var text = "Helix: " + exception + Environment.NewLine;
-            Console.Error.Write(text);
+            StandardError.Write(text);
             if (System.Diagnostics.Debugger.IsLogging()) System.Diagnostics.Debugger.Log(0, "Helix", text);
         }
         catch { /* Never unwind into unmanaged code. */ }
@@ -431,7 +432,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
             }
             if (Diagnostic is { } handler) { handler(diagnostic); return; }
             var text = "Helix: " + diagnostic + Environment.NewLine;
-            Console.Error.Write(text);
+            StandardError.Write(text);
             if (System.Diagnostics.Debugger.IsLogging()) System.Diagnostics.Debugger.Log(0, "Helix", text);
         }
         catch (Exception e) { Report(e); }
@@ -458,21 +459,20 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         Diagnose(new("unknown-region", DiagnosticSeverity.Warning,
             $"{source} region '{region}', which no render has produced, so the whole page renders instead.") { Action = action, Region = region });
     }
-    private static string? Text(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+    private static string? Text(JsonValue e, string name) => e[name] is { Kind: JsonKind.String } p ? p.GetString() : null;
 
     internal async void Accept(string json)
     {
         long id = 0;
         try
         {
-            using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
-            var message = document.RootElement;
-            id = message.GetProperty("id").GetInt64();
-            var kind = message.GetProperty("kind").GetString();
-            var name = message.GetProperty("name").GetString() ?? "";
-            var value = message.GetProperty("value").Clone();
-            var detail = message.TryGetProperty("event", out var trigger) ? trigger.Clone() : default;
-            if (message.TryGetProperty("files", out var files)) detail = WithFiles(detail, files);
+            var message = JsonValue.Parse(json, maxDepth: 32);
+            id = message.Get("id").GetInt64();
+            var kind = message.Get("kind").GetString();
+            var name = message.Get("name").GetString() ?? "";
+            var value = message.Get("value");
+            var detail = message["event"];
+            if (message["files"] is { } files) detail = WithFiles(detail, files);
             switch (kind)
             {
                 case "bind":
@@ -544,7 +544,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
                         w.WriteEndArray(); w.WriteBoolean("debug", debug); w.WriteEndObject();
                     });
                     PostTheme();
-                    lock (signalLock) PostSignals(new Dictionary<string, string>(signalValues, StringComparer.Ordinal));
+                    lock (signalLock) PostSignals(new Dictionary<string, JsonValue>(signalValues, StringComparer.Ordinal));
                     foreach (var reported in hostDiagnostics) PostDiagnostic(reported);
                     foreach (var (key, refresh) in actionRefresh) if (refresh.Region is { } region) CheckRegion(region, action: key);
                     foreach (var (key, refresh) in bindingRefresh) if (refresh.Region is { } region) CheckRegion(region, binding: key);
@@ -559,19 +559,18 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
                     break;
                 case "viewport":
                     // A virtual list scrolled past its rendered rows.
-                    viewports[name] = (value.GetProperty("first").GetInt32(), value.GetProperty("count").GetInt32());
+                    viewports[name] = (value.Get("first").GetInt32(), value.Get("count").GetInt32());
                     await RequestRender(name);
                     break;
                 case "console":
-                    var level = value.TryGetProperty("level", out var l) ? l.GetString() ?? "log" : "log";
-                    var line = value.TryGetProperty("text", out var t) ? t.GetString() ?? "" : "";
+                    var level = value["level"]?.GetString() ?? "log";
+                    var line = value["text"]?.GetString() ?? "";
                     if (ConsoleMessage is { } console) console(level, line);
-                    else Console.Error.WriteLine($"[page {level}] {line}");
+                    else StandardError.Write($"[page {level}] {line}" + Environment.NewLine);
                     break;
                 case "error":
                     Report(new HelixScriptException(
-                        value.TryGetProperty("message", out var text) ? text.GetString() ?? "Script error" : "Script error",
-                        value.TryGetProperty("stack", out var stack) ? stack.GetString() : null));
+                        value["message"]?.GetString() ?? "Script error", value["stack"]?.GetString()));
                     break;
                 default: throw new InvalidOperationException("Unknown message kind.");
             }
@@ -581,23 +580,11 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     }
 
     // The host adds the paths of attached files next to the message; handlers see them as HelixEvent.Files.
-    private static JsonElement WithFiles(JsonElement detail, JsonElement files)
-    {
-        using var buffer = new MemoryStream();
-        using (var w = new Utf8JsonWriter(buffer))
-        {
-            w.WriteStartObject();
-            if (detail.ValueKind == JsonValueKind.Object) foreach (var property in detail.EnumerateObject()) property.WriteTo(w);
-            w.WritePropertyName("files"); files.WriteTo(w);
-            w.WriteEndObject();
-        }
-        using var document = JsonDocument.Parse(buffer.ToArray());
-        return document.RootElement.Clone();
-    }
+    private static JsonValue WithFiles(JsonValue? detail, JsonValue files) => JsonValue.Object([.. detail?.Properties ?? [], new("files", files)]);
     // Ran is false for an invocation that must not render: ignored while running, or a superseded or cancelled OnLatest one.
     // A cancelled queued action still renders, as before, since it may have changed state before the cancel.
-    private async Task<(JsonElement Result, bool Ran, TraceOutcome Outcome)> RunAction(string name, Func<JsonElement, JsonElement, CancellationToken, ValueTask<JsonElement>> action,
-        JsonElement value, JsonElement detail, RenderEffects.Scope effects, InvocationTrace? trace)
+    private async Task<(JsonValue? Result, bool Ran, TraceOutcome Outcome)> RunAction(string name, Func<JsonValue, JsonValue?, CancellationToken, Task<JsonValue?>> action,
+        JsonValue value, JsonValue? detail, RenderEffects.Scope effects, InvocationTrace? trace)
     {
         CancellationTokenSource? source;
         if (latestActions.Contains(name))
@@ -629,7 +616,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         catch (OperationCanceledException) when (source.IsCancellationRequested && !Closed.IsCancellationRequested) { effects.Close(); return (default, true, TraceOutcome.Cancelled); }
         finally { if (actionTails.TryGetValue(name, out var tail) && tail == run) actionTails.Remove(name); }
 
-        async Task<JsonElement> Run()
+        async Task<JsonValue?> Run()
         {
             try { await previous; } catch { /* The previous invocation reported its own failure. */ }
             source.Token.ThrowIfCancellationRequested();
@@ -726,27 +713,22 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     }
     private (int First, int Count)? Viewport(string name) => viewports.TryGetValue(name, out var viewport) ? viewport : null;
 
-    private void Reply(long id, JsonElement result, string? error) => Post(w =>
+    private void Reply(long id, JsonValue? result, string? error) => Post(w =>
     {
-        w.WriteString("kind", "reply"); w.WriteNumber("id", id); WriteValue(w, result);
+        w.WriteString("kind", "reply"); w.WriteNumber("id", id); w.WritePropertyName("value"); w.WriteValue(result);
         if (error is not null) w.WriteString("error", error);
     });
-    private static void WriteValue(Utf8JsonWriter writer, JsonElement value)
-    {
-        writer.WritePropertyName("value");
-        if (value.ValueKind == JsonValueKind.Undefined) writer.WriteNullValue(); else value.WriteTo(writer);
-    }
     // Returns the message's size in UTF-8 bytes; 0 when there is no page to post to.
-    private int Post(Action<Utf8JsonWriter> write)
+    private int Post(Action<JsonOutput> write)
     {
         if ((handle == 0 && headless is null) || Closed.IsCancellationRequested) return 0;
-        using var buffer = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(buffer)) { writer.WriteStartObject(); write(writer); writer.WriteEndObject(); }
-        var json = Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
-        if (headless is not null) { headless.Receive(json); return (int)buffer.Length; }
+        var writer = new JsonOutput();
+        writer.WriteStartObject(); write(writer); writer.WriteEndObject();
+        var json = writer.ToString();
+        if (headless is not null) { headless.Receive(json); return Encoding.UTF8.GetByteCount(json); }
         var result = Native.Post(handle, json);
         if (result < 0) throw new InvalidOperationException($"WebView2 message failed: 0x{result:X8}");
-        return (int)buffer.Length;
+        return Encoding.UTF8.GetByteCount(json);
     }
     // The UI thread's context. Continuations run in the queue of any window still open on the thread, so work a window
     // started keeps going after that window closes while others stay open.

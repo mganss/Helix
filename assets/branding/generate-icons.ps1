@@ -81,6 +81,94 @@ if ($Check) { Write-Output 'All three icons match the generator.'; return }
 # The sample's app.ico (copied to the template by scripts/sync-template.ps1), drawn from the color version with GDI+.
 # Not part of -Check: anti-aliasing may differ between Windows versions.
 Add-Type -AssemblyName System.Drawing
+# GDI+ writes PNGs about twice the size they need to be, and the icon is embedded in every app's executable. This encoder
+# writes the same pixels with a filter chosen per row (the smallest sum of absolute bytes, as libpng does) and maximum
+# deflate compression.
+Add-Type -TypeDefinition @'
+public static class HelixPng
+{
+    public static byte[] Encode(int width, int height, byte[] bgra)
+    {
+        int stride = width * 4;
+        var raw = new byte[height * (stride + 1)];
+        var row = new byte[stride];
+        var previous = new byte[stride];
+        var trial = new byte[stride];
+        for (int y = 0; y < height; y++)
+        {
+            for (int i = 0; i < stride; i += 4)
+            {
+                int source = y * stride + i;
+                row[i] = bgra[source + 2]; row[i + 1] = bgra[source + 1]; row[i + 2] = bgra[source]; row[i + 3] = bgra[source + 3];
+            }
+            long best = long.MaxValue;
+            for (int filter = 0; filter < 5; filter++)
+            {
+                long sum = 0;
+                for (int i = 0; i < stride; i++)
+                {
+                    int left = i >= 4 ? row[i - 4] : 0, up = previous[i], upLeft = i >= 4 ? previous[i - 4] : 0, prediction;
+                    switch (filter)
+                    {
+                        case 0: prediction = 0; break;
+                        case 1: prediction = left; break;
+                        case 2: prediction = up; break;
+                        case 3: prediction = (left + up) / 2; break;
+                        default:
+                            int p = left + up - upLeft, pa = System.Math.Abs(p - left), pb = System.Math.Abs(p - up), pc = System.Math.Abs(p - upLeft);
+                            prediction = pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft;
+                            break;
+                    }
+                    trial[i] = (byte)(row[i] - prediction);
+                    sum += (sbyte)trial[i] < 0 ? -(sbyte)trial[i] : trial[i];
+                }
+                if (sum < best)
+                {
+                    best = sum;
+                    raw[y * (stride + 1)] = (byte)filter;
+                    System.Buffer.BlockCopy(trial, 0, raw, y * (stride + 1) + 1, stride);
+                }
+            }
+            var swap = previous; previous = row; row = swap;
+        }
+        // zlib: a header, the deflate stream, and the Adler-32 of the uncompressed data.
+        var zlib = new System.IO.MemoryStream();
+        zlib.WriteByte(0x78); zlib.WriteByte(0xDA);
+        using (var deflate = new System.IO.Compression.DeflateStream(zlib, System.IO.Compression.CompressionLevel.Optimal, true)) deflate.Write(raw, 0, raw.Length);
+        uint a = 1, b = 0;
+        foreach (var value in raw) { a = (a + value) % 65521; b = (b + a) % 65521; }
+        WriteUInt32(zlib, (b << 16) | a);
+        var png = new System.IO.MemoryStream();
+        png.Write(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, 0, 8);
+        var header = new System.IO.MemoryStream();
+        WriteUInt32(header, (uint)width); WriteUInt32(header, (uint)height);
+        header.Write(new byte[] { 8, 6, 0, 0, 0 }, 0, 5); // 8 bits per channel, RGBA, deflate, adaptive filtering, no interlace
+        Chunk(png, "IHDR", header.ToArray());
+        Chunk(png, "IDAT", zlib.ToArray());
+        Chunk(png, "IEND", new byte[0]);
+        return png.ToArray();
+    }
+    static void WriteUInt32(System.IO.Stream stream, uint value)
+    {
+        stream.WriteByte((byte)(value >> 24)); stream.WriteByte((byte)(value >> 16)); stream.WriteByte((byte)(value >> 8)); stream.WriteByte((byte)value);
+    }
+    static void Chunk(System.IO.Stream png, string type, byte[] data)
+    {
+        WriteUInt32(png, (uint)data.Length);
+        var typeAndData = new byte[4 + data.Length];
+        for (int i = 0; i < 4; i++) typeAndData[i] = (byte)type[i];
+        System.Buffer.BlockCopy(data, 0, typeAndData, 4, data.Length);
+        png.Write(typeAndData, 0, typeAndData.Length);
+        uint crc = 0xFFFFFFFF;
+        foreach (var value in typeAndData)
+        {
+            crc ^= value;
+            for (int k = 0; k < 8; k++) crc = (crc & 1) != 0 ? 0xEDB88320 ^ (crc >> 1) : crc >> 1;
+        }
+        WriteUInt32(png, ~crc);
+    }
+}
+'@
 function ConvertTo-GraphicsPath([string]$path) {
     # Only the absolute M, L, C and Z commands used above.
     $graphicsPath = [Drawing.Drawing2D.GraphicsPath]::new()
@@ -122,10 +210,12 @@ $images = foreach ($size in 16, 20, 24, 32, 40, 48, 64, 256) {
     foreach ($path in $reversePaths) { $graphics.FillPath($reverseBrush, $path); $graphics.FillPath($shadeBrush, $path) }
     foreach ($path in $frontPaths) { $graphics.FillPath($frontBrush, $path) }
     $graphics.Dispose()
-    $stream = [IO.MemoryStream]::new()
-    $bitmap.Save($stream, [Drawing.Imaging.ImageFormat]::Png)
+    $data = $bitmap.LockBits([Drawing.Rectangle]::new(0, 0, $size, $size), [Drawing.Imaging.ImageLockMode]::ReadOnly, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $bgra = [byte[]]::new($size * $size * 4)
+    for ($y = 0; $y -lt $size; $y++) { [Runtime.InteropServices.Marshal]::Copy([IntPtr]::Add($data.Scan0, $y * $data.Stride), $bgra, $y * $size * 4, $size * 4) }
+    $bitmap.UnlockBits($data)
     $bitmap.Dispose()
-    [pscustomobject]@{ Size = $size; Png = $stream.ToArray() }
+    [pscustomobject]@{ Size = $size; Png = [HelixPng]::Encode($size, $size, $bgra) }
 }
 # ICONDIR, a 16-byte ICONDIRENTRY per image (a width of 0 means 256), then the PNG images.
 $ico = [IO.MemoryStream]::new()

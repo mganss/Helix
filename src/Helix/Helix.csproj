@@ -12,6 +12,8 @@
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <!-- NuGet imports build/<PackageId>.targets, so the file is packed under the package name. -->
     <None Include="build/Helix.targets" Pack="true" PackagePath="build/Helix.UI.targets;buildTransitive/Helix.UI.targets" />
+    <!-- The page's messages are read and written with MicroJson: System.Text.Json would add well over 100 KB to every app. -->
+    <PackageReference Include="MicroJson" Version="2.0.17" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3800.47" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" />
     <!-- The loader ships in the package for win-x64 only; builds on Windows copy it next to the app, Linux builds do not. -->
     <None Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll" Link="WebView2Loader.dll" Pack="true" PackagePath="runtimes/win-x64/native"

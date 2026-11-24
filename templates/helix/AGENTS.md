@@ -29,6 +29,7 @@ Rules that prevent most bugs:
 - **Long work goes in async handlers** that take the token: `window.On("import", async (e, token) => { state.Busy = true; await window.RefreshAsync(); ... })`. Different handlers run concurrently; repeated calls of one handler run in order. Add `concurrency: ActionConcurrency.IgnoreWhileRunning` to drop clicks while it runs.
 - **Searches and previews use `OnLatest`:** `window.OnLatest("search", (e, token) => service.SearchAsync(e["q"], token), r => state.Results = r, refresh: "results")`. Only the newest result applies and renders; the loader must not change state.
 - **Don't name a lambda parameter `_` if the body uses `_ =` as a discard.** Inside the lambda, `_` is then the parameter.
+- **Keep the executable small.** LINQ `Select` over a sequence of a class, or any LINQ over tuples, adds about 100 KB (the .NET runtime's type loader): use a loop or `List.ConvertAll`. The `JsonElement` overloads of `MapAction` and `Bind` add System.Text.Json, about 100 KB more; prefer the typed ones.
 
 ## Big or fast pages
 

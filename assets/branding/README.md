@@ -8,7 +8,7 @@
 
 The three icons use a transparent 256 x 256 viewBox; the ribbon fills the square inside a 10-unit margin and is the same turned 180 degrees, so it is centred. They contain vector paths only, plus gradients in the color version. Use black on light backgrounds and white on dark backgrounds.
 
-The script also draws `samples/HelloWorld/app.ico` from the color version: PNG images at 16, 20, 24, 32, 40, 48, 64 and 256 pixels. `scripts/sync-template.ps1` copies it to the template. `-Check` compares only the SVGs.
+The script also draws `samples/HelloWorld/app.ico` from the color version: PNG images at 16, 20, 24, 32, 40, 48, 64 and 256 pixels, written by its own encoder because GDI+'s PNGs are nearly twice the size. The icon is embedded in every app built from the template, so keep it small. `scripts/sync-template.ps1` copies it to the template. `-Check` compares only the SVGs.
 
 Regenerate or check the SVGs from the repository root, using PowerShell without additional dependencies:
 

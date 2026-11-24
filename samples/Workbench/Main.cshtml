@@ -175,8 +175,12 @@ This is a simulated run. Your next idea goes here.</pre><span class="muted">No c
         }
         else
         {
-            @foreach (var command in new[] { ("save", "File: Save in session", "Ctrl S"), ("sidebar", "View: Toggle Explorer", "Ctrl B"), ("panel", "View: Toggle bottom panel", "Ctrl J"), ("notes", "View: Toggle workspace notes", ""), ("run", "Run: Show demo output", "") }.Where(c => c.Item2.Contains(State.PaletteQuery, StringComparison.OrdinalIgnoreCase)))
-            { <button class="palette-result" on:click="choose" data-value-command="@command.Item1"><strong>@command.Item2</strong><kbd>@command.Item3</kbd></button> }
+            @* A loop, not LINQ Where: Where over a tuple of strings brings the runtime type loader (about 100 KB) into the app. *@
+            @foreach (var command in new[] { ("save", "File: Save in session", "Ctrl S"), ("sidebar", "View: Toggle Explorer", "Ctrl B"), ("panel", "View: Toggle bottom panel", "Ctrl J"), ("notes", "View: Toggle workspace notes", ""), ("run", "Run: Show demo output", "") })
+            {
+                if (command.Item2.Contains(State.PaletteQuery, StringComparison.OrdinalIgnoreCase))
+                { <button class="palette-result" on:click="choose" data-value-command="@command.Item1"><strong>@command.Item2</strong><kbd>@command.Item3</kbd></button> }
+            }
         }
         </div><div class="palette-footer">↑ ↓ to navigate <span>Enter to open</span></div></section></div>
     }

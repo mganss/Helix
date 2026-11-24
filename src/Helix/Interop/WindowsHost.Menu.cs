@@ -30,7 +30,10 @@ internal sealed unsafe partial class WindowsHost
                 var (modifiers, key) = DesktopWindow.ParseHotKey(keys);
                 barShortcuts.Add((modifiers & 0xF, key, i + 1));
             }
-        barMnemonics = items is null ? "" : string.Concat(items.Select(item => Mnemonic(item.Text)));
+        // A loop, not LINQ Select, which brings the runtime type loader into the app.
+        var mnemonics = new System.Text.StringBuilder();
+        if (items is not null) foreach (var item in items) mnemonics.Append(Mnemonic(item.Text));
+        barMnemonics = mnemonics.ToString();
         MenuKeys = menuBar != 0 ? MenuKey : null;
         SetMenu(window, menuBar);
         if (previous != 0) DestroyMenu(previous);

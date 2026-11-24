@@ -25,7 +25,7 @@ internal static unsafe class ClipboardNative
     });
     internal static void SetFiles(IEnumerable<string> paths)
     {
-        var list = paths.Select(Path.GetFullPath).ToArray();
+        var list = DesktopWindow.FullPaths(paths);
         if (list.Length == 0) throw new ArgumentException("Pass at least one path.", nameof(paths));
         // DROPFILES: the offset of the list (20), a point and a non-client flag (unused), and fWide; then the paths, each
         // ending in a null, and a final null.

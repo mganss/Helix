@@ -81,7 +81,7 @@ A `helix` app looks like this:
 dotnet publish MyApp -c Release -r win-x64
 ```
 
-This produces a Native AOT executable of about 1.6 MB. Ship `WebView2Loader.dll` beside it. If the WebView2 Runtime is missing on the user's computer, `Run` throws `WebView2RuntimeNotFoundException` with the download link. PDBs are for debugging and are not needed at run time.
+This produces a Native AOT executable of about 1.5 MB. Ship `WebView2Loader.dll` beside it. If the WebView2 Runtime is missing on the user's computer, `Run` throws `WebView2RuntimeNotFoundException` with the download link. PDBs are for debugging and are not needed at run time.
 
 On Linux, publish on Linux (Native AOT does not cross-compile between operating systems):
 
@@ -89,7 +89,7 @@ On Linux, publish on Linux (Native AOT does not cross-compile between operating 
 dotnet publish MyApp -c Release -r linux-x64
 ```
 
-The executable (about 2.2 MB for the template app) is all you ship; GTK and WebKitGTK come from the distribution. A missing GTK or WebKitGTK throws `BrowserEngineNotFoundException`, the base class of `WebView2RuntimeNotFoundException`, so one `catch` covers both. The binary needs the glibc of the machine that built it or a newer one, so publish on the oldest distribution you support.
+The executable (about 1.9 MB for the template app) is all you ship; GTK and WebKitGTK come from the distribution. A missing GTK or WebKitGTK throws `BrowserEngineNotFoundException`, the base class of `WebView2RuntimeNotFoundException`, so one `catch` covers both. The binary needs the glibc of the machine that built it or a newer one, so publish on the oldest distribution you support.
 
 ## Razor and composition
 
@@ -177,7 +177,7 @@ window.OnLatest("search",
 | Failed (any other exception, including a loader's own `OperationCanceledException`) | — | No | Error | `UnhandledException` |
 | Successful | Completed | Yes | Its result | — |
 
-`MapAction` also has an overload receiving `JsonElement` form data and a cancellation token, returning a `ValueTask<JsonElement>`. No JSON serializer reflection is used. Complex DTOs can use `System.Text.Json` source-generated serialization metadata.
+`MapAction` also has an overload receiving `JsonElement` form data and a cancellation token, returning a `ValueTask<JsonElement>`. No JSON serializer reflection is used. Complex DTOs can use `System.Text.Json` source-generated serialization metadata. Helix reads and writes the page's messages with MicroJson, so only the `JsonElement` overloads (this one, `Bind` with an `Action<JsonElement>`, and `SendAsync`) add System.Text.Json to the executable, about 100 KB; prefer the typed `On`, `Bind` and `MapAction` overloads.
 
 ## Events without application JavaScript
 

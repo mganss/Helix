@@ -174,7 +174,8 @@ internal sealed class Workspace
         var result = command.Trim().ToLowerInvariant() switch
         {
             "help" => "help  ·  ls  ·  clear  ·  dotnet run (demo)",
-            "ls" => string.Join("   ", Documents.Select(d => d.Name)),
+            // ConvertAll, not LINQ Select: Select over a reference type brings the runtime type loader (about 100 KB) into the app.
+            "ls" => string.Join("   ", Documents.ConvertAll(d => d.Name)),
             "dotnet run" => "[demo] Hello, possibilities. No process was started.",
             "clear" => "",
             "" => "",

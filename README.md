@@ -11,7 +11,7 @@
 [![Native AOT](https://img.shields.io/badge/Native%20AOT-yes-brightgreen.svg)](#features)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A lightweight desktop UI library for .NET 10 on Windows and Linux. Write the UI as compiled Razor views (`.cshtml`) and plain HTML and CSS, keep the state and logic in C#, and ship a single Native AOT executable of a few MB that shows it in a WebView2 window on Windows or a GTK and WebKitGTK window on Linux. A minimal app is 1 MB on Windows and 1.6 MB on Linux, and the workbench sample app shown below is 2 MB and 2.5 MB. 
+A lightweight desktop UI library for .NET 10 on Windows and Linux. Write the UI as compiled Razor views (`.cshtml`) and plain HTML and CSS, keep the state and logic in C#, and ship a single Native AOT executable of a few MB that shows it in a WebView2 window on Windows or a GTK and WebKitGTK window on Linux. A minimal app is 1 MB on Windows and 1.5 MB on Linux, and the workbench sample app shown below is 1.6 MB and 2 MB. 
 
 The window hosts are written in C# with `LibraryImport` and, for WebView2, raw COM vtable calls: no C++, no reflection, no runtime-generated marshalling. HTML attributes call C# handlers directly, so most apps need no JavaScript at all. Helix adds no HTML, CSS or theme of its own; your views own every element.
 
