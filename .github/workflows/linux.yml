@@ -17,7 +17,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev gir1.2-glib-2.0-dev clang zlib1g-dev xvfb xauth libxtst6 openbox
       - name: Build
-        run: dotnet build Helix.sln -c Debug --nologo
+        run: dotnet build Helix.slnx -c Debug --nologo
       - name: Managed checks
         run: dotnet run --project tests/Helix.Tests --no-build
       # The generated signatures are checked against the development distribution's GIR files (scripts/linux/check.sh);

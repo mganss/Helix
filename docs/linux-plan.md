@@ -170,7 +170,7 @@ The WSL setup on the development machine:
 - **WSLg:** windows appear on the Windows desktop.
 - **Hidden runs:** `env -u WAYLAND_DISPLAY -u DISPLAY GDK_BACKEND=x11 xvfb-run -a <app>`.
 - **Full desktop:** headless GNOME 50 over RDP at `localhost:3390`, started with `%USERPROFILE%\gnome-rdp\Start-GnomeDesktop.ps1`. Use it for the tray, notifications, portals, global shortcuts and Wayland-only behaviour.
-- **Building:** from the shared checkout, `wsl -d Ubuntu-26.04 -- bash -lc "cd /mnt/c/Projects/Helix && dotnet build Helix.sln"`. Move to a clone on the Linux filesystem if `/mnt/c` builds are too slow.
+- **Building:** from the shared checkout, `wsl -d Ubuntu-26.04 -- bash -lc "cd /mnt/c/Projects/Helix && dotnet build Helix.slnx"`. Move to a clone on the Linux filesystem if `/mnt/c` builds are too slow.
 - **Older releases:** add an Ubuntu 24.04 distro or container to check the oldest supported GTK and WebKitGTK, and the glibc baseline of published binaries.
 
 ## Decisions

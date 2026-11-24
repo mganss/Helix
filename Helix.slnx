@@ -1,0 +1,25 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/samples/">
+    <Project Path="samples/HelloWorld/HelloWorld.csproj" />
+    <Project Path="samples/Minimal/Minimal.csproj" />
+    <Project Path="samples/Showcase/Showcase.csproj" />
+    <Project Path="samples/Workbench/Workbench.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Helix/Helix.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Helix.Smoke/Helix.Smoke.csproj" />
+    <Project Path="tests/Helix.Tests/Helix.Tests.csproj" />
+    <Project Path="tests/Helix.WindowTests/Helix.WindowTests.csproj" />
+    <Project Path="tests/Helix.WorkbenchTests/Helix.WorkbenchTests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Helix.Probe/Helix.Probe.csproj" />
+  </Folder>
+</Solution>

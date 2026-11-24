@@ -121,7 +121,7 @@ dotnet run --project samples/Showcase
 ## Building from source
 
 ```powershell
-dotnet build Helix.sln -c Debug
+dotnet build Helix.slnx -c Debug
 dotnet run --project tests/Helix.Tests
 ./scripts/window-tests.ps1
 ./scripts/publish.ps1

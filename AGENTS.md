@@ -24,7 +24,7 @@ Helix is a desktop UI library for .NET 10 on Windows and Linux. Razor views rend
 
 ```powershell
 $env:PATH = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer;" + $env:PATH   # AOT linking needs vswhere
-dotnet build Helix.sln -c Debug                 # warnings are errors
+dotnet build Helix.slnx -c Debug                 # warnings are errors
 dotnet run --project tests/Helix.Tests
 ./scripts/embed-bridge.ps1 -Check; ./scripts/generate-webview-abi.ps1 -Check
 ./scripts/window-tests.ps1                      # opens windows, dialogs, a tray icon; uses the clipboard briefly
