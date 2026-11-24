@@ -13,7 +13,7 @@ using System.Xml.Linq;
 string[] functions =
 [
     // GLib
-    "g_free", "g_error_free", "g_error_new_literal", "g_quark_from_static_string", "g_idle_add", "g_timeout_add", "g_source_remove",
+    "g_free", "g_log_default_handler", "g_error_free", "g_error_new_literal", "g_quark_from_static_string", "g_idle_add", "g_timeout_add", "g_source_remove",
     "g_main_context_iteration", "g_main_context_pending", "g_main_context_wakeup", "g_set_prgname", "g_get_prgname",
     "g_bytes_new", "g_bytes_unref", "g_bytes_get_data", "g_slist_free",
     "g_variant_new_string", "g_variant_new_boolean", "g_variant_new_double", "g_variant_new_int32", "g_variant_new_uint32", "g_variant_new_int64",
@@ -49,7 +49,8 @@ string[] functions =
     "gdk_clipboard_read_async", "gdk_clipboard_read_finish", "gdk_texture_new_from_bytes", "gdk_texture_save_to_png_bytes",
     "gdk_texture_get_width", "gdk_texture_get_height", "gdk_texture_download",
     // GTK
-    "gtk_init_check", "gtk_window_new", "gtk_window_set_title", "gtk_window_set_default_size", "gtk_window_get_default_size", "gtk_window_set_decorated",
+    "gtk_init_check", "gtk_window_new", "gtk_window_set_title", "gtk_window_set_titlebar", "gtk_widget_add_css_class",
+    "gtk_css_provider_new", "gtk_css_provider_load_from_data", "gtk_style_context_add_provider_for_display", "gtk_window_set_default_size", "gtk_window_get_default_size", "gtk_window_set_decorated",
     "gtk_window_set_resizable", "gtk_window_set_transient_for", "gtk_window_set_destroy_with_parent", "gtk_window_set_modal", "gtk_window_set_child",
     "gtk_window_get_child", "gtk_window_present", "gtk_window_close", "gtk_window_destroy", "gtk_window_minimize", "gtk_window_unminimize",
     "gtk_window_maximize", "gtk_window_unmaximize", "gtk_window_is_maximized", "gtk_window_is_active",
@@ -60,6 +61,8 @@ string[] functions =
     "gtk_native_get_surface", "gtk_overlay_new", "gtk_overlay_set_child", "gtk_overlay_add_overlay",
     "gtk_box_new", "gtk_box_append", "gtk_box_prepend", "gtk_box_remove",
     "gtk_event_controller_key_new", "gtk_event_controller_motion_new", "gtk_event_controller_set_propagation_phase",
+    "gtk_drop_controller_motion_new", "gtk_drop_controller_motion_get_drop", "gdk_drop_get_formats", "gdk_content_formats_contain_gtype",
+    "gdk_drop_read_value_async", "gdk_drop_read_value_finish", "gtk_file_dialog_set_default_filter",
     "gtk_event_controller_get_current_event_device", "gtk_event_controller_get_current_event_time", "gtk_event_controller_get_widget",
     "gtk_gesture_click_new", "gtk_gesture_set_state", "gtk_settings_get_default",
     "gtk_popover_menu_new_from_model", "gtk_popover_menu_bar_new_from_model", "gtk_popover_set_has_arrow", "gtk_popover_set_pointing_to",
@@ -96,11 +99,13 @@ string[] functions =
     "webkit_find_controller_search", "webkit_find_controller_search_next", "webkit_find_controller_search_previous",
     "webkit_find_controller_search_finish", "webkit_find_controller_count_matches",
     "webkit_print_operation_new", "webkit_print_operation_set_print_settings", "webkit_print_operation_print", "webkit_print_operation_run_dialog",
+    "webkit_file_chooser_request_get_select_multiple", "webkit_file_chooser_request_get_mime_types_filter",
+    "webkit_file_chooser_request_select_files", "webkit_file_chooser_request_cancel",
 ];
 // Enumeration and bitfield members by C identifier, and constants (such as key symbols) by C name.
 string[] constants =
 [
-    "GDK_TOPLEVEL_STATE_MINIMIZED", "GDK_TOPLEVEL_STATE_MAXIMIZED",
+    "G_LOG_LEVEL_WARNING", "GTK_STYLE_PROVIDER_PRIORITY_APPLICATION", "GDK_TOPLEVEL_STATE_MINIMIZED", "GDK_TOPLEVEL_STATE_MAXIMIZED",
     "GDK_SHIFT_MASK", "GDK_CONTROL_MASK", "GDK_ALT_MASK", "GDK_SUPER_MASK", "GDK_META_MASK",
     "GDK_KEY_Return", "GDK_KEY_KP_Enter", "GDK_KEY_Escape", "GDK_KEY_Tab", "GDK_KEY_BackSpace", "GDK_KEY_Delete", "GDK_KEY_Insert", "GDK_KEY_space",
     "GDK_KEY_Up", "GDK_KEY_Down", "GDK_KEY_Left", "GDK_KEY_Right", "GDK_KEY_Home", "GDK_KEY_End", "GDK_KEY_Page_Up", "GDK_KEY_Page_Down",

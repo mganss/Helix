@@ -7,6 +7,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>app.ico</ApplicationIcon>
+    <!-- On Linux, a .desktop file for the build, so docks show the Showcase's icon, progress and badge (Helix.targets). -->
+    <HelixDesktopEntry>true</HelixDesktopEntry>
+    <HelixDesktopName>Helix Showcase</HelixDesktopName>
     <!-- Embeds assets/ into the executable; WindowOptions.EmbeddedAssets serves it at https://app.helix.local/. -->
     <HelixEmbeddedAssets>assets</HelixEmbeddedAssets>
     <AddRazorSupportForMvc>true</AddRazorSupportForMvc>

@@ -327,8 +327,10 @@ public static partial class App
                     state.Write("shell", "Opened " + Path.GetFileName(note));
                     break;
                 case "trash":
-                    Directory.CreateDirectory(TempFolder);
-                    var file = Path.Combine(TempFolder, $"Trash me {DateTime.Now:HHmmss}.txt");
+                    // GIO cannot trash files on system mounts such as /tmp, so on Linux the file goes to the app's data folder.
+                    var folder = OperatingSystem.IsWindows() ? TempFolder : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Helix Showcase");
+                    Directory.CreateDirectory(folder);
+                    var file = Path.Combine(folder, $"Trash me {DateTime.Now:HHmmss}.txt");
                     File.WriteAllText(file, "Moved to the trash by Helix Showcase.");
                     try
                     {

@@ -519,6 +519,7 @@ foreach (var bad in new[] { [], [0, 0, 2, 0, 1, 0], IconDirectory((16, 32))[..10
 InteropChecks.Run(Check);
 LinuxChecks.Run(Check);
 if (OperatingSystem.IsWindows()) NotificationChecks.Run(Check); // Toast XML and registration
+if (OperatingSystem.IsWindows()) Check(Desktop.WindowSystem == WindowSystem.Windows, "Desktop.WindowSystem must say Windows on Windows.");
 PowerChecks.Run(Check);
 PrintChecks.Run(Check);
 FindChecks.Run(Check);

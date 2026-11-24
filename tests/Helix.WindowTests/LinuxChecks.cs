@@ -23,7 +23,10 @@ internal static class LinuxChecks
             {
                 Title = "Helix " + kind, AppId = DesktopChecks.AppId, Width = 420, Height = 300, SystemFrame = kind is "framed" or "placed",
                 PlacementKey = kind == "placed" ? "linux-placement" : null, BackgroundColor = 0xFF203040, IconPath = kind == "placed" ? IconFile : null,
-            }, () => Task.FromResult("<!doctype html><html><body style='background:#203040;color:white'><p id=kind>" + kind + "</p></body></html>"));
+            }, () => Task.FromResult("<!doctype html><html><body style='background:#203040;color:white'><p id=kind>" + kind + "</p>"
+                + (kind == "droptarget" ? "<div id=zone on:drop=linux-dropped style='position:fixed;inset:40px 20px 20px;border:2px dashed white'>drop here</div>" : "")
+                + "</body></html>"));
+            if (kind == "droptarget") child.On("linux-dropped", dropped => droppedPaths = [.. dropped.Files]);
             if (kind == "framed") child.Menu = [new("file", "&File") { Items = [new("open", "&Open") { Shortcut = "ctrl+o" }, MenuItem.Separator, new("quit", "&Quit")] }];
             if (kind == "modal") _ = child.ShowDialogAsync(window);
             else if (kind is "top" or "placed") child.Open();
@@ -38,6 +41,7 @@ internal static class LinuxChecks
         });
         window.On("linux-hotkey-dispose", e => { if (hotKeys.Remove(e["keys"], out var hotKey)) hotKey.Dispose(); });
     }
+    private static string[]? droppedPaths;
     private static readonly Dictionary<string, HotKey> hotKeys = [];
     private static int hotKeyPresses;
     private static string? hotKeyError;
@@ -153,7 +157,7 @@ internal static class LinuxChecks
             var managed = x11.WindowManager;
             for (var i = 0; i < 100 && manager is not null && !managed; i++) { await Task.Delay(50); managed = (await window.X11ReportForTest())?.WindowManager == true; }
             if (manager is not null) await Task.Delay(1000); // It takes over the open windows after announcing itself.
-            try { await X11Checks(window, script, managed); }
+            try { await X11Checks(window, state, script, managed); }
             finally
             {
                 // A window left open by a failed check would keep Run going, and the failure would never be reported.
@@ -172,8 +176,9 @@ internal static class LinuxChecks
 
     // Under X11 (Xvfb in scripts/linux/window-tests.sh) windows are placed, raised and marked through Xlib, and hotkeys are key
     // grabs. Keep-above and attention go through the window manager, which the script starts when openbox is installed.
-    private static async Task X11Checks(DesktopWindow window, Func<string, Task> script, bool windowManager)
+    private static async Task X11Checks(DesktopWindow window, ProbeState state, Func<string, Task> script, bool windowManager)
     {
+        Require(Desktop.WindowSystem == WindowSystem.X11, "Desktop.WindowSystem must say X11 when GDK runs on X11: " + Desktop.WindowSystem);
         window.SetBounds(new WindowBounds(130, 110, 760, 520));
         await Until(() => Near(window.Bounds, new(130, 110, 760, 520)), () => $"SetBounds under X11, bounds {window.Bounds}");
         window.Center();
@@ -234,7 +239,40 @@ internal static class LinuxChecks
         }
         Pass("global hotkeys (X11)");
 
+        // A real drag with the mouse: files dragged out of this page (on:dragstart, StartDragAsync) drop on another window's
+        // page, whose on:drop handler gets their paths, as from a file manager.
+        window.SetBounds(new WindowBounds(0, 0, 640, 560));
+        var target = await OpenChild(script, "droptarget");
+        target.SetBounds(new WindowBounds(680, 40, 420, 300));
+        await Until(() => Near(window.Bounds, new(0, 0, 640, 560)) && Near(target.Bounds, new(680, 40, 420, 300)), () => $"windows side by side: {window.Bounds}, {target.Bounds}");
+        var source = await Center(window, "dragsource");
+        var zone = await Center(target, "zone");
+        state.DraggedOut = "";
+        droppedPaths = null;
+        TestX11.Move(source.X, source.Y);
+        await Task.Delay(200);
+        TestX11.Button(true);
+        for (var i = 1; i <= 6; i++) { TestX11.Move(source.X + i * 4, source.Y); await Task.Delay(40); } // past the drag threshold: dragstart
+        await Task.Delay(400); // the handler starts GTK's drag
+        for (var i = 1; i <= 20; i++) { TestX11.Move(source.X + (zone.X - source.X) * i / 20, source.Y + (zone.Y - source.Y) * i / 20); await Task.Delay(40); }
+        for (var i = 0; i < 10; i++) { TestX11.Move(zone.X + i % 3, zone.Y); await Task.Delay(40); } // hover, as a hand does
+        TestX11.Button(false);
+        await Until(() => droppedPaths is not null, () => $"The drop reached no handler (the drag ended with {state.DraggedOut}).");
+        Require(droppedPaths!.Select(Path.GetFileName).SequenceEqual(["first.txt", "second file.txt"]) && droppedPaths!.All(File.Exists),
+            "Dropped files must arrive with their paths: " + string.Join(" | ", droppedPaths!));
+        await Until(() => state.DraggedOut == "Copy", () => "StartDragAsync must report the copy, reported " + state.DraggedOut);
+        await target.CloseAsync();
+        await target.Completion.WaitAsync(TimeSpan.FromSeconds(10));
+        Pass("dragging files out and dropping them in with the mouse (X11)");
+
         static string[] States(DesktopWindow window) => window.X11ReportForTest().GetAwaiter().GetResult()?.States ?? [];
+        // An element's centre in screen pixels: custom-frame windows have no frame, and the page fills them at zoom 1.
+        static async Task<(int X, int Y)> Center(DesktopWindow window, string id)
+        {
+            var point = await window.ExecuteScriptAsync($"(() => {{ const e = document.getElementById('{id}'); e.scrollIntoView({{block: 'center'}}); const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2) + ',' + Math.round(r.top + r.height / 2); }})()");
+            var parts = point.Trim('"').Split(',');
+            return (window.Bounds.X + int.Parse(parts[0]), window.Bounds.Y + int.Parse(parts[1]));
+        }
     }
     private static Process? StartWindowManager()
     {
@@ -301,6 +339,8 @@ internal static class LinuxChecks
             XFlush(Display);
         }
         private static void Key(string name, bool down) => XTestFakeKeyEvent(Display, XKeysymToKeycode(Display, XStringToKeysym(name)), down ? 1 : 0, 0);
+        internal static void Move(int x, int y) { XTestFakeMotionEvent(Display, -1, x, y, 0); XFlush(Display); }
+        internal static void Button(bool down) { XTestFakeButtonEvent(Display, 1, down ? 1 : 0, 0); XFlush(Display); }
         /// <summary>Grabs Ctrl+Alt+Shift and the key on the root window, as another app would, until disposed.</summary>
         internal static IDisposable Grab(string key)
         {
@@ -320,6 +360,8 @@ internal static class LinuxChecks
         [DllImport("libX11.so.6")] private static extern int XGrabKey(nint display, int keycode, uint modifiers, nuint window, int ownerEvents, int pointerMode, int keyboardMode);
         [DllImport("libX11.so.6")] private static extern int XUngrabKey(nint display, int keycode, uint modifiers, nuint window);
         [DllImport("libXtst.so.6")] private static extern int XTestFakeKeyEvent(nint display, uint keycode, int isPress, nuint delay);
+        [DllImport("libXtst.so.6")] private static extern int XTestFakeMotionEvent(nint display, int screen, int x, int y, nuint delay);
+        [DllImport("libXtst.so.6")] private static extern int XTestFakeButtonEvent(nint display, uint button, int isPress, nuint delay);
     }
 
     private static void Pass(string check) => passed.Add(check);

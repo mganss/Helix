@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Helix;
 
 namespace Showcase;
 
@@ -20,12 +21,8 @@ public static class Platform
 {
     /// <summary>Windows 11 22H2 (build 22621) and later draw the Mica backdrop.</summary>
     public static bool Mica => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621);
-    /// <summary>Placing windows, keeping them on top, flashing them and global hotkeys: Windows, and Linux when GTK runs on X11.
-    /// GTK uses Wayland where WAYLAND_DISPLAY is set, unless GDK_BACKEND names x11 first.</summary>
-    public static bool WindowControl => OperatingSystem.IsWindows() || OperatingSystem.IsLinux() && X11;
-    private static bool X11 => Environment.GetEnvironmentVariable("GDK_BACKEND") is { Length: > 0 } backend
-        ? backend.TrimStart().StartsWith("x11", StringComparison.Ordinal)
-        : string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")) && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"));
+    /// <summary>Placing windows, keeping them on top, flashing them and global hotkeys: Windows, and Linux under X11.</summary>
+    public static bool WindowControl => Desktop.WindowSystem != WindowSystem.Wayland;
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -170,7 +167,7 @@ public static class Features
             "window.SetBounds(new WindowBounds(x, y, 1280, 820));\nwindow.Center();"),
         ["center"] = new Feature("Center", "Center moves the window to the middle of its monitor’s work area, the part without taskbars and panels.",
             "window.Center();").Only("Windows, and Linux under X11. Wayland does not let apps do this.", Platform.WindowControl),
-        ["minimize"] = new Feature("Minimize and restore", "Minimizes the window, then restores and activates it two seconds later.",
+        ["minimize"] = new Feature("Minimize and restore", "Minimizes the window, then restores and activates it two seconds later. Under Wayland an app cannot bring itself to the front without the user’s input, so GNOME shows that it is ready instead.",
             "window.Minimize();\nawait Task.Delay(2000, token);\nwindow.Restore();"),
         ["hide"] = new Feature("Hide and show", "Hide removes the window from the screen and the taskbar; Show brings it back.",
             "window.Hide(); … window.Show();"),
@@ -212,15 +209,15 @@ public static class Features
             "tray.ShowNotification(\"Hello\", \"From the tray icon\");").Only("Windows only, like the tray icon.", OperatingSystem.IsWindows()),
         ["hotkey"] = new Feature("Global hotkey", "AddHotKey registers a system-wide key combination. The handler runs on the UI thread even while another app has focus. It throws when another app already holds the keys.",
             "var key = window.AddHotKey(\"ctrl+alt+h\", () => window.Activate());\nkey.Dispose();").Only("Windows, and Linux under X11. Wayland does not let apps do this.", Platform.WindowControl),
-        ["taskbar"] = new Feature("Taskbar button", "Progress with four states, a number badge in the accent colour, or your own badge icon. On Linux the Ubuntu dock, Dash to Dock and KDE show progress and counts for apps with a .desktop file.",
+        ["taskbar"] = new Feature("Taskbar button", "Progress with four states, a number badge in the accent colour, or your own badge icon. On Linux the Ubuntu dock, Dash to Dock and KDE show progress and counts for an app with a .desktop file named after its app id. Packages install one; the Showcase’s Linux build writes one (HelixDesktopEntry in its project). GNOME’s own dash shows neither.",
             "window.SetProgress(0.4);\nwindow.SetBadge(3);"),
-        ["taskbar-progress"] = new Feature("Taskbar progress", "SetProgress(value, state) with Normal, Paused, Error and Indeterminate. null clears it.",
+        ["taskbar-progress"] = new Feature("Taskbar progress", "SetProgress(value, state) with Normal, Paused, Error and Indeterminate. null clears it. Linux docks show the value only: Paused looks like Normal, Error marks the app as urgent where the dock supports it, and Indeterminate hides the bar.",
             "window.SetProgress(0.4, ProgressState.Paused);\nwindow.SetProgress(null);"),
         ["taskbar-badge"] = new Feature("Taskbar badge", "SetBadge(count) shows a round badge; above 99 it shows 99+. 0 or null clears it. Windows 10 hides badges with small taskbar buttons.",
             "window.SetBadge(state.Badge);"),
         ["toast"] = new Feature("Toast notifications", "Notifications with buttons, a text box and progress. On Windows they are toasts: Helix writes and escapes the XML, registers the app on first use, and clicks arrive in NotificationActivated even after the app has exited. On Linux the desktop’s notification service shows them, a reply box only where it supports one (KDE), and clicks arrive while the app runs.",
             "window.ShowNotification(new Notification(\"Title\", \"Text\") {\n    Tag = \"demo\", Buttons = [new(\"ok\", \"OK\")],\n    Input = new(\"reply\", \"Type a reply\"),\n    Progress = new(0.2, \"Downloading\") });"),
-        ["toast-progress"] = new Feature("Update a toast", "UpdateNotification changes the progress of the toast with that tag in place. It returns false once the toast is gone.",
+        ["toast-progress"] = new Feature("Update a toast", "UpdateNotification changes the progress of the toast with that tag in place. It returns false once the toast is gone. On Linux the text shows the percentage; KDE also draws a bar, GNOME none.",
             "window.UpdateNotification(\"demo\", new(0.6, \"Downloading\"));"),
         ["toast-clear"] = new Feature("Clear toasts", "ClearNotifications removes this app’s notifications from the notification centre; RemoveNotification(tag) removes one. Notifications.Unregister, for an uninstaller, also removes the registration the first toast made.",
             "window.ClearNotifications();\nNotifications.Unregister();"),
@@ -230,7 +227,7 @@ public static class Features
             "window.LinkOpening += e => Log(e.Uri);  // e.Cancel = true"),
         ["shell-open"] = new Feature("Open a document", "Shell.Open opens a document, URL or folder with its default app, or runs a program. This writes a text file and opens it in your text editor.",
             "Shell.Open(path);"),
-        ["trash"] = new Feature("Move to the trash", "Writes a file to the temp folder, then moves it to the trash (the Recycle Bin on Windows) without asking. It throws when the file would be deleted permanently instead.",
+        ["trash"] = new Feature("Move to the trash", "Writes a file to the temp folder, then moves it to the trash (the Recycle Bin on Windows) without asking. It throws when the file would be deleted permanently instead, as on Linux for files under /tmp, so the file is written to the app’s data folder there.",
             "Shell.MoveToTrash(path);"),
 
         // Files & data

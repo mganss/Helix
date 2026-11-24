@@ -87,6 +87,11 @@ internal sealed unsafe partial class GtkHost : WindowHost
             var security = webkit_web_context_get_security_manager(context);
             webkit_security_manager_register_uri_scheme_as_secure(security, "helix");
             webkit_security_manager_register_uri_scheme_as_cors_enabled(security, "helix");
+            // Custom-frame windows keep GTK's shadow but not the theme's rounded corners, as on Windows: the page's own corners show.
+            var css = gtk_css_provider_new();
+            gtk_css_provider_load_from_data(css, "window.helix-frame { border-radius: 0; }", -1);
+            gtk_style_context_add_provider_for_display(gdk_display_get_default(), css, GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+            g_object_unref(css);
             initialized = true;
         }
         catch (DllNotFoundException) { throw new BrowserEngineNotFoundException("GTK 4 and WebKitGTK 6.0 are not installed. On Debian and Ubuntu install libgtk-4-1 and libwebkitgtk-6.0-4."); }
@@ -100,7 +105,16 @@ internal sealed unsafe partial class GtkHost : WindowHost
         window = gtk_window_new();
         gtk_window_set_title(window, title);
         gtk_window_set_default_size(window, width, height);
-        gtk_window_set_decorated(window, SystemFrame ? 1 : 0);
+        // A custom-frame window is decorated by GTK with an empty title bar of its own: GTK then draws the window's shadow where
+        // the compositor allows it, as Windows draws a custom frame's shadow, and nothing else; the helix-frame style squares the
+        // corners (Initialize). The title bar is hidden: GTK would otherwise style the empty box as a header bar and give it height.
+        if (!SystemFrame)
+        {
+            var titlebar = gtk_box_new(0, 0);
+            gtk_widget_set_visible(titlebar, 0);
+            gtk_window_set_titlebar(window, titlebar);
+            gtk_widget_add_css_class(window, "helix-frame");
+        }
         gtk_window_set_resizable(window, Resizable ? 1 : 0);
         if (owner is GtkHost ownerHost)
         {
@@ -168,8 +182,11 @@ internal sealed unsafe partial class GtkHost : WindowHost
   if (window !== window.top) return;
   const listeners = [], channel = window.webkit.messageHandlers.helix;
   const post = m => channel.postMessage(typeof m === 'string' ? m : JSON.stringify(m));
+  // Attached files travel as their names, which the host matches to the paths it read from the drop or the file dialog.
+  const postFiles = (m, files) => post('files:' + (m.event && m.event.type === 'drop' ? 'drop' : 'pick') + ':'
+    + Array.from(files, f => encodeURIComponent(f.name)).join('/') + '\n' + JSON.stringify(m));
   Object.defineProperty(window, '__helixHost', {value: Object.freeze({document: 'helix://app/index.html', post,
-    postFiles: (m, files) => post(m), listen: f => { listeners.push(f); }})});
+    postFiles, listen: f => { listeners.push(f); }})});
   Object.defineProperty(window, '__helixReceive', {value: m => { for (const f of listeners) f(m); }});
   // WebKit drops app-region when it parses CSS, so the declarations are read from the style sheets' text: the host reports
   // those of the sheets it serves, and <style> elements and style attributes are read here. The nearest element with a
@@ -242,6 +259,7 @@ internal sealed unsafe partial class GtkHost : WindowHost
     {
         this.events = events;
         AttachDesktop();
+        TrackFiles(); // Here, not in Create: StaticWindow's pages have no handlers for files, so its executables leave this out.
     }
 
     internal override void SetBackground(uint argb)
@@ -359,6 +377,11 @@ internal sealed unsafe partial class GtkHost : WindowHost
             else if (command.StartsWith("drag:") && !SystemFrame) BeginMove(command[5..]);
             return;
         }
+        if (text.StartsWith("files:", StringComparison.Ordinal))
+        {
+            if (WithFiles(text) is not { } message) return; // Waits for the drop's files.
+            text = message;
+        }
         if (text.Length > 1024 * 1024 || !text.StartsWith('{')) return;
         fixed (char* json = text) message(state, json);
     }
@@ -394,7 +417,9 @@ internal sealed unsafe partial class GtkHost : WindowHost
         if (!isWeb && !uri.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) return;
         if (uri.AsSpan().IndexOfAny('"', '\r', '\n') >= 0) return;
         if (LinkOpening?.Invoke(uri) == false) return;
-        LinuxShell.OpenUri(uri);
+        // As on Windows, a link nothing can open is not the page's failure: it must not close the window.
+        try { LinuxShell.OpenUri(uri); }
+        catch (InvalidOperationException exception) { g_log_default_handler("Helix", G_LOG_LEVEL_WARNING, exception.Message, 0); } // GLib's stderr line; Console would add 130 KB.
     }
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int PermissionRequested(nint view, nint request, nint id)
@@ -461,6 +486,7 @@ internal sealed unsafe partial class GtkHost : WindowHost
     {
         if (Find(id) is not { } host) return;
         host.closed = true;
+        host.mapped = false; // Its X window is gone: bounds read from another thread must not ask the server for it.
         try { host.DetachDesktop(); } catch { }
         if (host.topLevel) { host.topLevel = false; openTopLevel--; }
         if (host.Destroyed is { } destroyed) Defer(destroyed);
@@ -564,7 +590,7 @@ internal sealed unsafe partial class GtkHost : WindowHost
         if (rules.Count == 0 || view == 0) return;
         var json = new System.Text.StringBuilder("[");
         foreach (var (selector, value) in rules)
-            json.Append(json.Length > 1 ? "," : "").Append("[\"").Append(System.Text.Json.JsonEncodedText.Encode(selector)).Append("\",\"").Append(value).Append("\"]");
+            json.Append(json.Length > 1 ? "," : "").Append('[').Append(Quote(selector)).Append(",\"").Append(value).Append("\"]");
         webkit_web_view_evaluate_javascript(view, "window.__helixRegions?.(" + json.Append(']') + ")", -1, null, null, 0, 0, 0);
     }
     /// <summary>The selectors of the rules that declare app-region (or -webkit-app-region) drag or no-drag, in order.</summary>

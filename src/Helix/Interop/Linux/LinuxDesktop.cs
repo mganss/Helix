@@ -124,6 +124,23 @@ internal static unsafe partial class LinuxDesktop
                 if (subscriptions[i].Id == id) { DBus.Unsubscribe(subscriptions[i].Connection, id); subscriptions.RemoveAt(i); return; }
     }
 
+    /// <summary>The window system GDK uses, or before GTK starts the one it will choose: the first entry of GDK_BACKEND, else
+    /// Wayland where its socket (WAYLAND_DISPLAY, or wayland-0, in XDG_RUNTIME_DIR) exists, else X11. Asking GDK would start
+    /// GTK, and GTK must start with the first window, which gives it the app id.</summary>
+    internal static WindowSystem WindowSystem()
+    {
+        if (GtkThread != 0) return OnGtk(() => X11.Active ? Helix.WindowSystem.X11 : Helix.WindowSystem.Wayland);
+        if (Environment.GetEnvironmentVariable("GDK_BACKEND") is { Length: > 0 } backends)
+        {
+            var first = backends.Split(',')[0].Trim();
+            if (first == "x11") return Helix.WindowSystem.X11;
+            if (first == "wayland") return Helix.WindowSystem.Wayland;
+        }
+        var socket = Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 } name ? name : "wayland-0";
+        var path = Path.IsPathRooted(socket) ? socket : Path.Combine(Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") ?? "", socket);
+        return File.Exists(path) ? Helix.WindowSystem.Wayland : Helix.WindowSystem.X11;
+    }
+
     internal static bool OnBattery
     {
         get

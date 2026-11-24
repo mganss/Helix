@@ -170,9 +170,16 @@ public enum SessionEndReason
     CloseApp,
 }
 
+/// <summary>The window system an app's windows use. Window position, <c>Topmost</c>, <c>Flash</c> and <c>AddHotKey</c> work on
+/// Windows and X11, not on Wayland.</summary>
+public enum WindowSystem { Windows, X11, Wayland }
+
 /// <summary>State of the computer and the user's session, for every window.</summary>
 public static unsafe class Desktop
 {
+    /// <summary>The window system: Windows, or on Linux the one GTK uses, which is Wayland in a Wayland session unless
+    /// GDK_BACKEND=x11. Before the first window, the one GTK will choose.</summary>
+    public static WindowSystem WindowSystem => OperatingSystem.IsLinux() ? Interop.Linux.LinuxDesktop.WindowSystem() : WindowSystem.Windows;
     /// <summary>How long since the user last used the keyboard, mouse or touch in this session.</summary>
     public static TimeSpan IdleTime
     {

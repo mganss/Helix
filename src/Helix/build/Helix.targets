@@ -24,4 +24,72 @@
   <ItemGroup Condition="'$(HelixAutomation)' == 'false'">
     <RuntimeHostConfigurationOption Include="Helix.Automation.IsSupported" Value="false" Trim="true" />
   </ItemGroup>
+
+  <!-- Linux desktops find an app through a .desktop file named after its app id: docks take its icon from there and show its
+       progress and badge count, and notifications its name. Installed packages bring one; <HelixDesktopEntry>true</HelixDesktopEntry>
+       writes one for the built executable to $XDG_DATA_HOME/applications (~/.local/share/applications) on each Linux build, so
+       a development run gets the same. Its icon is the largest PNG image of <ApplicationIcon>. <HelixAppId> must match
+       WindowOptions.AppId when the app sets one (else it is the executable's name); <HelixDesktopName> is the name shown.
+       NoDisplay keeps it out of the app grid. dotnet clean removes it. -->
+  <PropertyGroup Condition="'$(HelixDesktopEntry)' == 'true' and $([MSBuild]::IsOSPlatform('Linux'))">
+    <HelixAppId Condition="'$(HelixAppId)' == ''">$(AssemblyName)</HelixAppId>
+    <HelixDesktopName Condition="'$(HelixDesktopName)' == ''">$(HelixAppId)</HelixDesktopName>
+    <_HelixDataHome>$([System.Environment]::GetEnvironmentVariable('XDG_DATA_HOME'))</_HelixDataHome>
+    <_HelixDataHome Condition="'$(_HelixDataHome)' == ''">$([System.Environment]::GetEnvironmentVariable('HOME'))/.local/share</_HelixDataHome>
+    <_HelixDesktopFile>$(_HelixDataHome)/applications/$(HelixAppId).desktop</_HelixDesktopFile>
+  </PropertyGroup>
+  <UsingTask TaskName="HelixIconToPng" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Icon ParameterType="System.String" Required="true" />
+      <Png ParameterType="System.String" Required="true" />
+      <Written ParameterType="System.Boolean" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        // The largest PNG image of an .ico file (ICONDIR, then 16-byte entries with the size, length and offset).
+        var data = System.IO.File.ReadAllBytes(Icon);
+        int count = data.Length < 6 ? 0 : BitConverter.ToUInt16(data, 4), bestOffset = -1, bestLength = 0, bestSize = 0;
+        for (var i = 0; i < count && 6 + i * 16 + 16 <= data.Length; i++)
+        {
+            var entry = 6 + i * 16;
+            int size = data[entry] == 0 ? 256 : data[entry], length = BitConverter.ToInt32(data, entry + 8), offset = BitConverter.ToInt32(data, entry + 12);
+            if (offset < 0 || length < 8 || offset > data.Length - length || data[offset] != 0x89 || data[offset + 1] != (byte)'P' || size <= bestSize) continue;
+            bestOffset = offset; bestLength = length; bestSize = size;
+        }
+        Written = bestOffset >= 0;
+        if (Written)
+        {
+            var png = new byte[bestLength];
+            Array.Copy(data, bestOffset, png, 0, bestLength);
+            System.IO.File.WriteAllBytes(Png, png);
+        }
+        else Log.LogMessage(MessageImportance.Normal, Icon + " has no PNG image; the .desktop file names no icon.");
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="HelixWriteDesktopEntry" AfterTargets="Build" Condition="'$(_HelixDesktopFile)' != '' and '$(_IsPublishing)' != 'true'">
+    <PropertyGroup>
+      <_HelixExecutable>$([System.IO.Path]::GetFullPath('$(OutDir)$(AssemblyName)'))</_HelixExecutable>
+      <_HelixIconFile>$([System.IO.Path]::GetFullPath('$(OutDir)$(HelixAppId).png'))</_HelixIconFile>
+    </PropertyGroup>
+    <HelixIconToPng Condition="'$(ApplicationIcon)' != ''" Icon="$(ApplicationIcon)" Png="$(_HelixIconFile)">
+      <Output TaskParameter="Written" PropertyName="_HelixIconWritten" />
+    </HelixIconToPng>
+    <ItemGroup>
+      <_HelixDesktopLine Include="[Desktop Entry]" />
+      <_HelixDesktopLine Include="Type=Application" />
+      <_HelixDesktopLine Include="Name=$(HelixDesktopName)" />
+      <_HelixDesktopLine Include="Exec=&quot;$(_HelixExecutable.Replace('%', '%%'))&quot;" />
+      <_HelixDesktopLine Include="Icon=$(_HelixIconFile)" Condition="'$(_HelixIconWritten)' == 'true'" />
+      <_HelixDesktopLine Include="StartupWMClass=$(HelixAppId)" />
+      <_HelixDesktopLine Include="Terminal=false" />
+      <_HelixDesktopLine Include="NoDisplay=true" />
+      <_HelixDesktopLine Include="X-Helix-Build=$(MSBuildProjectFullPath)" />
+    </ItemGroup>
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(_HelixDesktopFile)'))" />
+    <WriteLinesToFile File="$(_HelixDesktopFile)" Lines="@(_HelixDesktopLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+  <Target Name="HelixRemoveDesktopEntry" AfterTargets="Clean" Condition="'$(_HelixDesktopFile)' != '' and Exists('$(_HelixDesktopFile)')">
+    <Delete Files="$(_HelixDesktopFile)" />
+  </Target>
 </Project>

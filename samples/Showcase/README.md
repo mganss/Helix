@@ -20,4 +20,6 @@ The info panel is the app's only page script: `assets/info.js` is a Helix hook t
 
 It runs on Windows and Linux. Features this system lacks are dimmed and take no clicks, and the panel says where they work: the tray icon and the browser's find bar on Windows, Mica on Windows 11 22H2 and later, and window position, always on top, flashing and global hotkeys on Windows and on Linux under X11 (not Wayland).
 
+On Linux the build writes `~/.local/share/applications/Showcase.desktop` (`<HelixDesktopEntry>` in `Showcase.csproj`), so docks show its icon, progress and badge; `dotnet clean` removes it.
+
 Some features change your user account until you undo them: start at sign-in (the Run key on Windows, an autostart entry on Linux), the `helix-showcase:` protocol, and the registration the first toast makes. Each has an off switch or an Unregister button in the app. Copying to the clipboard replaces its contents.

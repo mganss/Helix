@@ -256,6 +256,7 @@ internal sealed unsafe partial class GtkHost
     internal override WindowBounds GetBounds() => OnGtk(ReadBounds);
     private WindowBounds ReadBounds()
     {
+        if (closed || window == 0) return default; // Destroyed: there is nothing left to measure.
         if (mapped && X11.For(surface) is { } x)
         {
             var (left, top, outerWidth, outerHeight) = X11.Bounds(x);

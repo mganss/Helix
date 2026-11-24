@@ -59,8 +59,9 @@
     const id = ++next;
     pending.set(id, {resolve, reject});
     const message = {id, kind, name, value, event, revision};
-    // Attached File objects reach the host, which reads their real paths.
-    if (files?.length) host.postFiles(message, files); else host.post(message);
+    // Attached File objects reach the host, which reads their real paths. A drop always goes this way: WebKitGTK may give the
+    // page no File objects for a drop whose paths the host has.
+    if (files?.length || event?.type === 'drop') host.postFiles(message, files ?? []); else host.post(message);
   });
   // Diagnostics: each mistake is listed and reported once (the key matches HelixDiagnostic.Key), at most 200 of them.
   const diagnostics = [], reported = new Set();

@@ -75,8 +75,11 @@ internal static unsafe class LinuxNotifications
         var body = notification.Text;
         if (notification.Progress is { } progress)
         {
-            if (progress.Value is { } value) hints.Add(("value", g_variant_new_int32((int)Math.Round(Math.Clamp(value, 0, 1) * 100))));
-            body += "\n" + progress.Status + (progress.ValueText is { } text ? " · " + text : "");
+            var percent = progress.Value is { } value ? (int)Math.Round(Math.Clamp(value, 0, 1) * 100) : (int?)null;
+            if (percent is { } hint) hints.Add(("value", g_variant_new_int32(hint)));
+            // GNOME draws no bar for the value hint, so the text carries the value too, as a toast's does by default.
+            var shown = progress.ValueText ?? (percent is { } p ? p.ToString(System.Globalization.CultureInfo.InvariantCulture) + "%" : null);
+            body += "\n" + progress.Status + (shown is { } text ? " · " + text : "");
         }
         var icon = notification.Image is { } image ? System.IO.Path.GetFullPath(image) : LinuxDesktop.AppId;
         var timeout = notification.ExpiresAfter is { } expires ? (int)Math.Min(expires.TotalMilliseconds, int.MaxValue) : -1;

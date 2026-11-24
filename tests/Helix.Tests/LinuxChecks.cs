@@ -27,6 +27,34 @@ internal static class LinuxChecks
         check(regions.SequenceEqual([(".titlebar", "drag"), (".titlebar", "drag"), (".titlebar button, .tabs", "no-drag")]),
             "Drag regions must be read from style sheet text: " + string.Join("; ", regions));
         check(AppIdentity.SafeName("a:b/c\\d*e?f\"g<h>i|j\u0001") == "a_b_c_d_e_f_g_h_i_j_", "App names must lose the characters Windows refuses, on every platform.");
+        // Before GTK starts, the window system GDK will choose: GDK_BACKEND, else Wayland where its socket exists.
+        var saved = (Backend: Environment.GetEnvironmentVariable("GDK_BACKEND"), Display: Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"), Runtime: Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"));
+        var runtime = Directory.CreateTempSubdirectory("helix-runtime").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(runtime, "wayland-test"), "");
+            Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", runtime);
+            Environment.SetEnvironmentVariable("WAYLAND_DISPLAY", "wayland-test");
+            Environment.SetEnvironmentVariable("GDK_BACKEND", "x11,wayland");
+            var forced = LinuxDesktop.WindowSystem();
+            Environment.SetEnvironmentVariable("GDK_BACKEND", null);
+            var socket = LinuxDesktop.WindowSystem();
+            Environment.SetEnvironmentVariable("WAYLAND_DISPLAY", "wayland-missing");
+            var none = LinuxDesktop.WindowSystem();
+            check(forced == WindowSystem.X11 && socket == WindowSystem.Wayland && none == WindowSystem.X11,
+                $"The window system before GTK starts must follow GDK_BACKEND, then the Wayland socket: {forced}, {socket}, {none}");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("GDK_BACKEND", saved.Backend);
+            Environment.SetEnvironmentVariable("WAYLAND_DISPLAY", saved.Display);
+            Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", saved.Runtime);
+            Directory.Delete(runtime, recursive: true);
+        }
+        check(LinuxShell.IsUri("helix-showcase:hello") && LinuxShell.IsUri("https://example.com") && LinuxShell.IsUri("mailto:a@b.c")
+            && !LinuxShell.IsUri("/tmp/a:b.txt") && !LinuxShell.IsUri("notes.txt") && !LinuxShell.IsUri(":x") && !LinuxShell.IsUri("a b:c"),
+            "Shell.Open must tell links, own schemes included, from paths.");
+        check(GtkHost.Quote("/home/a \"b\"\\c\nd ✓") == "\"/home/a \\\"b\\\"\\\\c\\u000ad ✓\"", "Paths must become JSON strings: " + GtkHost.Quote("/home/a \"b\"\\c\nd ✓"));
         uint[] keys = ['A', 'Z', '0', '9', 13, 27, 9, 8, 46, 45, 32, 38, 40, 37, 39, 36, 35, 33, 34, 112, 123, 135];
         check(keys.All(k => GtkHost.VirtualKey(GtkHost.Keyval(k)) == k) && GtkHost.Keyval('K') == 'k' && GtkHost.Keyval(500) == 0,
             "Hotkeys' virtual keys must map to X keysyms and back.");

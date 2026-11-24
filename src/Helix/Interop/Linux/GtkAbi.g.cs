@@ -7,6 +7,8 @@ namespace Helix.Interop.Linux;
 #pragma warning disable IDE1006 // C names, as in the GTK documentation.
 internal static unsafe partial class Gtk
 {
+    internal const uint G_LOG_LEVEL_WARNING = 16;
+    internal const uint GTK_STYLE_PROVIDER_PRIORITY_APPLICATION = 600;
     internal const uint GDK_TOPLEVEL_STATE_MINIMIZED = 1;
     internal const uint GDK_TOPLEVEL_STATE_MAXIMIZED = 2;
     internal const uint GDK_SHIFT_MASK = 1;
@@ -39,6 +41,7 @@ internal static unsafe partial class Gtk
     internal const uint WEBKIT_FIND_OPTIONS_WRAP_AROUND = 16;
 
     [LibraryImport(GObject)] internal static partial void g_free(nint mem);
+    [LibraryImport(GObject, StringMarshalling = StringMarshalling.Utf8)] internal static partial void g_log_default_handler(string? log_domain, uint log_level, string? message, nint unused_data);
     [LibraryImport(GObject)] internal static partial void g_error_free(nint error);
     [LibraryImport(GObject, StringMarshalling = StringMarshalling.Utf8)] internal static partial nint g_error_new_literal(uint domain, int code, string message);
     [LibraryImport(GObject, StringMarshalling = StringMarshalling.Utf8)] internal static partial uint g_quark_from_static_string(string? @string);
@@ -191,6 +194,11 @@ internal static unsafe partial class Gtk
     [LibraryImport(Gtk4)] internal static partial int gtk_init_check();
     [LibraryImport(Gtk4)] internal static partial nint gtk_window_new();
     [LibraryImport(Gtk4, StringMarshalling = StringMarshalling.Utf8)] internal static partial void gtk_window_set_title(nint window, string? title);
+    [LibraryImport(Gtk4)] internal static partial void gtk_window_set_titlebar(nint window, nint titlebar);
+    [LibraryImport(Gtk4, StringMarshalling = StringMarshalling.Utf8)] internal static partial void gtk_widget_add_css_class(nint widget, string css_class);
+    [LibraryImport(Gtk4)] internal static partial nint gtk_css_provider_new();
+    [LibraryImport(Gtk4, StringMarshalling = StringMarshalling.Utf8)] internal static partial void gtk_css_provider_load_from_data(nint css_provider, string data, nint length);
+    [LibraryImport(Gtk4)] internal static partial void gtk_style_context_add_provider_for_display(nint display, nint provider, uint priority);
     [LibraryImport(Gtk4)] internal static partial void gtk_window_set_default_size(nint window, int width, int height);
     [LibraryImport(Gtk4)] internal static partial void gtk_window_get_default_size(nint window, nint width, nint height);
     [LibraryImport(Gtk4)] internal static partial void gtk_window_set_decorated(nint window, int setting);
@@ -239,6 +247,13 @@ internal static unsafe partial class Gtk
     [LibraryImport(Gtk4)] internal static partial nint gtk_event_controller_key_new();
     [LibraryImport(Gtk4)] internal static partial nint gtk_event_controller_motion_new();
     [LibraryImport(Gtk4)] internal static partial void gtk_event_controller_set_propagation_phase(nint controller, int phase);
+    [LibraryImport(Gtk4)] internal static partial nint gtk_drop_controller_motion_new();
+    [LibraryImport(Gtk4)] internal static partial nint gtk_drop_controller_motion_get_drop(nint self);
+    [LibraryImport(Gtk4)] internal static partial nint gdk_drop_get_formats(nint self);
+    [LibraryImport(Gtk4)] internal static partial int gdk_content_formats_contain_gtype(nint formats, nuint type);
+    [LibraryImport(Gtk4)] internal static partial void gdk_drop_read_value_async(nint self, nuint type, int io_priority, nint cancellable, nint callback, nint user_data);
+    [LibraryImport(Gtk4)] internal static partial nint gdk_drop_read_value_finish(nint self, nint result, nint* error);
+    [LibraryImport(Gtk4)] internal static partial void gtk_file_dialog_set_default_filter(nint self, nint filter);
     [LibraryImport(Gtk4)] internal static partial nint gtk_event_controller_get_current_event_device(nint controller);
     [LibraryImport(Gtk4)] internal static partial uint gtk_event_controller_get_current_event_time(nint controller);
     [LibraryImport(Gtk4)] internal static partial nint gtk_event_controller_get_widget(nint controller);
@@ -344,6 +359,10 @@ internal static unsafe partial class Gtk
     [LibraryImport(WebKit)] internal static partial void webkit_print_operation_set_print_settings(nint print_operation, nint print_settings);
     [LibraryImport(WebKit)] internal static partial void webkit_print_operation_print(nint print_operation);
     [LibraryImport(WebKit)] internal static partial int webkit_print_operation_run_dialog(nint print_operation, nint parent);
+    [LibraryImport(WebKit)] internal static partial int webkit_file_chooser_request_get_select_multiple(nint request);
+    [LibraryImport(WebKit)] internal static partial nint webkit_file_chooser_request_get_mime_types_filter(nint request);
+    [LibraryImport(WebKit)] internal static partial void webkit_file_chooser_request_select_files(nint request, nint files);
+    [LibraryImport(WebKit)] internal static partial void webkit_file_chooser_request_cancel(nint request);
 
     private const string Gio = "libgio-2.0.so.0";
     private const string GObject = "libgobject-2.0.so.0";

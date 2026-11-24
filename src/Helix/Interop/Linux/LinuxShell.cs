@@ -14,10 +14,16 @@ internal static unsafe class LinuxShell
         if (g_app_info_launch_default_for_uri(uri, 0, &error) == 0) throw new InvalidOperationException($"Could not open {uri}: {TakeError(error)}");
     }
     /// <summary>A URL as it is, or a path as a file URI.</summary>
-    internal static void Open(string target)
+    internal static void Open(string target) => OpenUri(IsUri(target) ? target : FileUri(Path.GetFullPath(target)));
+    /// <summary>Whether the target is a URL: a scheme (a letter, then letters, digits, +, - or .) and a colon, as in https://,
+    /// mailto: and an app's own scheme:link, and no existing file or folder of that name.</summary>
+    internal static bool IsUri(string target)
     {
-        if (target.Contains("://", StringComparison.Ordinal) || target.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) { OpenUri(target); return; }
-        OpenUri(FileUri(Path.GetFullPath(target)));
+        var colon = target.IndexOf(':');
+        if (colon < 1 || !char.IsAsciiLetter(target[0])) return false;
+        foreach (var c in target.AsSpan(1, colon - 1))
+            if (!char.IsAsciiLetterOrDigit(c) && c is not ('+' or '-' or '.')) return false;
+        return !File.Exists(target) && !Directory.Exists(target);
     }
     private static string FileUri(string path)
     {
