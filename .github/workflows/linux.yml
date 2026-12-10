@@ -16,6 +16,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev gir1.2-glib-2.0-dev clang zlib1g-dev xvfb xauth libxtst6 openbox
+      # Ubuntu 24.04's AppArmor strips capabilities from unprivileged user namespaces, so WebKitGTK's bubblewrap sandbox
+      # cannot set up its network namespace and the web process dies. Lift the restriction rather than disable the sandbox.
+      - name: Allow the WebKit sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Build
         run: dotnet build Helix.slnx -c Debug --nologo
       - name: Managed checks
