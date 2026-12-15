@@ -22,7 +22,7 @@ internal static class ScriptingChecks
         window.On("dropped", e => state.Dropped = string.Join("|", e.Files.Select(Path.GetFileName)) + "@" + e["zone"]);
         // Runs on the UI thread, where the window's OLE drop target lives.
         window.On("simulate-drop", async (e, token) => state.DropEffects = await DropSimulation.DropAsync(
-            System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle, DropFiles, int.Parse(e["x"]), int.Parse(e["y"]), uint.Parse(e["allowed"])));
+            DesktopChecks.Find(window.Title), DropFiles, int.Parse(e["x"]), int.Parse(e["y"]), uint.Parse(e["allowed"])));
         window.On("drag-out", async (_, _) => state.DraggedOut = (await window.StartDragAsync(DropFiles)).ToString());
         window.Bind("volume", (double v) => state.Volume = v);
         window.Bind("index", (int v) => state.Index = v);

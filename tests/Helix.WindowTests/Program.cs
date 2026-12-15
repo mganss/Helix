@@ -147,7 +147,7 @@ internal static class Program
                 await Expect("document.querySelectorAll('[data-region=rows] tr[data-key]').length < 200 && document.getElementById('scroller').scrollTop === 100000", "true");
                 await Expect("(()=>{const s=document.getElementById('scroller'),r=document.querySelector('tr[data-key=\"row-5000\"]');return Math.round(r.getBoundingClientRect().top - s.getBoundingClientRect().top)})()", "0");
 
-                var main = linux ? 0 : System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
+                var main = linux ? 0 : DesktopChecks.Find(window.Title);
                 await window.InvokeAsync(async () =>
                 {
                     await Task.Yield();

@@ -709,7 +709,8 @@ internal static class DesktopChecks
     [DllImport("user32.dll")] private static extern nint SetThreadDpiAwarenessContext(nint context);
     private static bool Near(WindowBounds a, WindowBounds b) =>
         Math.Abs(a.X - b.X) <= 2 && Math.Abs(a.Y - b.Y) <= 2 && Math.Abs(a.Width - b.Width) <= 2 && Math.Abs(a.Height - b.Height) <= 2;
-    private static nint Find(string title) => FindWindow(WindowClass, title);
+    // Look up Helix's host by class and title. The process's first visible window can belong to WebView2.
+    internal static nint Find(string title) => FindWindow(WindowClass, title);
 
     /// <summary>Whether a shell hook message (such as HSHELL_FLASH) for <paramref name="target"/> arrives within two seconds of
     /// <paramref name="action"/>. Shell hooks reach registered top-level windows, so this thread makes a hidden one.</summary>

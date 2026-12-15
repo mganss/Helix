@@ -10,11 +10,11 @@ internal static class DropSimulation
     private static readonly Guid DataObjectIid = new("0000010E-0000-0000-C000-000000000046");
 
     /// <summary>Drags the files over the point like a mouse would (repeated DragOver while the page answers), then drops.
-    /// Returns the effect from the last DragOver and from Drop (1 = copy), or null when the window has no drop target.</summary>
-    internal static async Task<(int Over, int Drop)?> DropAsync(nint window, string[] files, int clientX, int clientY, uint allowed = 1)
+    /// Returns the effects from the last DragOver and from Drop (1 = copy).</summary>
+    internal static async Task<(int Over, int Drop)> DropAsync(nint window, string[] files, int clientX, int clientY, uint allowed = 1)
     {
         var target = GetProp(window, "OleDropTargetInterface"); // Where RegisterDragDrop keeps an in-process target.
-        if (target == 0) return null;
+        if (target == 0) throw new InvalidOperationException($"Window 0x{window:X} has no registered OLE drop target.");
         var folder = ILCreateFromPath(Path.GetDirectoryName(files[0])!);
         var full = files.Select(ILCreateFromPath).ToArray();
         nint data = 0;
