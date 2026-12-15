@@ -117,7 +117,7 @@ public static class Features
             "window.On(\"inputRaw\", _ => {\n    state.RawInputs++;\n    _ = window.RefreshAsync(\"counters\");\n}, refresh: Refresh.None);"),
 
         // Actions
-        ["async-action"] = new Feature("Async work", "An async handler can await anything; it resumes on the window’s thread. RefreshAsync(\"job\") shows progress while it runs, and SetProgress mirrors it on the taskbar button.",
+        ["async-action"] = new Feature("Async work", "An async handler resumes on the window’s thread. From background work, InvokeAsync runs a callback there and renders the page. RefreshAsync(\"job\") shows progress while it runs, and SetProgress mirrors it on the taskbar button.",
             "window.On(\"import\", async (e, token) => {\n    await Task.Delay(100, token);\n    await window.RefreshAsync(\"job\");\n});"),
         ["cancel"] = new Feature("Stop", "on:click=\"cancel/import\" cancels the running action’s token. So do CancelAction(\"import\") and closing the window. Different actions run concurrently, so Stop works while the import runs.",
             "<button on:click=\"cancel/import\">Stop</button>"),
@@ -287,7 +287,7 @@ public static class Features
             "dotnet watch --project samples/Showcase"),
         ["probe"] = new Feature("helix-probe", "Starts the app with a DevTools port and drives it with real keyboard and mouse input: fill, click, press, wait, screenshot.",
             "helix-probe ./Showcase click \"#nav-files\" screenshot files.png"),
-        ["test-session"] = new Feature("Headless tests", "HelixTestSession runs a window’s bindings, handlers, renders, regions and signals without a native window.",
+        ["test-session"] = new Feature("Headless tests", "HelixTestSession runs a window’s bindings, handlers, renders, regions and signals without a native window. Invoke and BeginInvoke accept value and isChecked for field events.",
             "var session = HelixTestSession.Start(App.CreateWindow(new()));\nsession.Bind(\"name\", \"Ada\");"),
     };
 }

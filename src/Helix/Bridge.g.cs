@@ -515,7 +515,11 @@ const renderedOpen = new WeakMap();
 const setOpen = (el, open) => {
 if (!(el instanceof HTMLDialogElement)) { el.open = open; return; }
 const modal = el.hasAttribute('data-modal');
-if (open && (!el.open || (modal && !el.matches(':modal')))) { if (el.open) el.close(); modal ? el.showModal() : el.show(); }
+if (open && modal && !el.matches(':modal')) {
+
+el.removeAttribute('open');
+el.showModal();
+} else if (open && !el.open) el.show();
 else if (!open && el.open) el.close();
 };
 const adoptOpen = () => {

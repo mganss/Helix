@@ -91,13 +91,15 @@ public sealed partial class HelixTestSession
     public void Bind(string name, string[] values) =>
         Send("bind", name, "[" + string.Join(",", values.Select(v => JsonSerializer.Serialize(v, HelixTestJson.Default.String))) + "]", null);
 
-    /// <summary>Triggers an action as an <c>on:</c> attribute would, with <c>data-value-*</c> values and the event type.</summary>
-    public void Invoke(string action, IReadOnlyDictionary<string, string>? values = null, string type = "click") =>
-        Send("invoke", action, Values(values), "{\"type\":" + JsonSerializer.Serialize(type, HelixTestJson.Default.String) + "}");
+    /// <summary>Triggers an action as an <c>on:</c> attribute would, with data attributes, event type and optional field state.</summary>
+    public void Invoke(string action, IReadOnlyDictionary<string, string>? values = null, string type = "click",
+        string? value = null, bool? isChecked = null) =>
+        Send("invoke", action, Values(values), EventDetail(type, value, isChecked));
     /// <summary>Triggers an action like <see cref="Invoke"/> but returns at once, so a test can overlap invocations (a second
     /// search before the first finishes). Later calls and <see cref="WaitUntil"/> run it on; a failure lands in <see cref="Errors"/>.</summary>
-    public void BeginInvoke(string action, IReadOnlyDictionary<string, string>? values = null, string type = "click") =>
-        Dispatch("invoke", action, Values(values), "{\"type\":" + JsonSerializer.Serialize(type, HelixTestJson.Default.String) + "}");
+    public void BeginInvoke(string action, IReadOnlyDictionary<string, string>? values = null, string type = "click",
+        string? value = null, bool? isChecked = null) =>
+        Dispatch("invoke", action, Values(values), EventDetail(type, value, isChecked));
     /// <summary>Submits a form whose action (or a button's formaction) is <paramref name="action"/>, with its fields.</summary>
     public void Submit(string action, IReadOnlyDictionary<string, string>? fields = null) =>
         Send("invoke", action, Values(fields), "{\"type\":\"submit\"}");
@@ -141,6 +143,17 @@ public sealed partial class HelixTestSession
     /// <summary>Runs queued continuations until <paramref name="condition"/> holds, for work that finishes after a call returns
     /// (a background task that calls RefreshAsync or Signal, for example).</summary>
     public void WaitUntil(Func<bool> condition, TimeSpan? timeout = null) => Pump(condition, timeout ?? TimeSpan.FromSeconds(10), "the condition");
+
+    private static string EventDetail(string type, string? value, bool? isChecked)
+    {
+        var detail = new JsonOutput();
+        detail.WriteStartObject();
+        detail.WriteString("type", type);
+        if (value is not null) detail.WriteString("value", value);
+        if (isChecked is bool check) detail.WriteBoolean("checked", check);
+        detail.WriteEndObject();
+        return detail.ToString();
+    }
 
     private static string Values(IReadOnlyDictionary<string, string>? values)
     {
@@ -189,7 +202,7 @@ public sealed partial class HelixTestSession
         Pump(() => task.IsCompleted, TimeSpan.FromSeconds(30), "a render");
         return task.GetAwaiter().GetResult();
     }
-    private T OnContext<T>(Func<T> action)
+    internal T OnContext<T>(Func<T> action)
     {
         var previous = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(context);

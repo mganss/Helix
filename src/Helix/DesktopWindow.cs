@@ -277,6 +277,43 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         }
     }
 
+    /// <summary>Runs a callback on the window's UI thread and renders the page when it succeeds.</summary>
+    public Task InvokeAsync(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        return InvokeAsync(() => { action(); return Task.CompletedTask; });
+    }
+
+    /// <summary>Runs an async callback on the UI thread, then renders. Background calls run in order.</summary>
+    public Task InvokeAsync(Func<Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (Closed.IsCancellationRequested) return Task.FromCanceled(Closed);
+        // Calls from a handler can be awaited even inside another invocation.
+        if (Environment.CurrentManagedThreadId == uiThread)
+            return headless is null ? Run() : headless.OnContext(Run);
+        return OnUiAsync(Queue);
+
+        async Task Queue()
+        {
+            var previous = invocationTail;
+            var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            invocationTail = done.Task;
+            try { await previous; await Run(); }
+            finally { done.SetResult(); }
+        }
+
+        async Task Run()
+        {
+            Closed.ThrowIfCancellationRequested();
+            await action();
+            Closed.ThrowIfCancellationRequested();
+            await RequestRender();
+        }
+    }
+
+    private Task invocationTail = Task.CompletedTask;
+
     /// <summary>Re-renders the view. Safe from any thread, including inside a running action (e.g. to show progress).
     /// Requests made while a render is in flight are coalesced into one more render.</summary>
     public Task RefreshAsync() => OnUiAsync(() => RequestRender());

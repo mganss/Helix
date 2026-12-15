@@ -66,6 +66,7 @@ internal static class Program
         var failures = new List<string>();
         window.UnhandledException += e => { if (e.Message != ScriptingChecks.Planted && e.Message != EffectChecks.Planted && !e.Message.Contains(HookChecks.Planted)) failures.Add(e.ToString()); };
 
+        var windowThread = Environment.CurrentManagedThreadId;
         var runReturned = false;
         var test = Task.Run(async () =>
         {
@@ -147,6 +148,13 @@ internal static class Program
                 await Expect("(()=>{const s=document.getElementById('scroller'),r=document.querySelector('tr[data-key=\"row-5000\"]');return Math.round(r.getBoundingClientRect().top - s.getBoundingClientRect().top)})()", "0");
 
                 var main = linux ? 0 : System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
+                await window.InvokeAsync(async () =>
+                {
+                    await Task.Yield();
+                    if (Environment.CurrentManagedThreadId != windowThread) throw new InvalidOperationException("InvokeAsync left the window thread.");
+                    state.Count("invoked");
+                });
+                await WaitFor("document.getElementById('log').textContent.includes('invoked=1')", "true");
                 await ScriptingChecks.Run(window, state, Script, Expect, WaitFor);
                 await HookChecks.Run(Script, Expect, WaitFor);
                 if (!linux) await FormChecks.Run(window, state, main, Script, Expect, WaitFor);
@@ -220,6 +228,7 @@ public sealed class ProbeState
     public string? SwapHook { get; set; }
     public bool FailingShown { get; set; }
     public bool DetailsOpen { get; set; }
+    public bool InsertModal { get; set; }
     public bool ModalOpen { get; set; }
     public string Dropped { get; set; } = "";
     public string DraggedOut { get; set; } = "";

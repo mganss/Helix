@@ -153,6 +153,8 @@ testWindow.On("add", async (e, token) =>
     model.Progress.Add(model.Count);
     testWindow.Signal("count", model.Count);
 });
+HelixEvent? field = null;
+testWindow.On("field", e => field = e);
 testWindow.On("status", _ => { }, refresh: "status");
 testWindow.On("fail", _ => throw new InvalidOperationException("boom"));
 testWindow.UnhandledException += _ => { };
@@ -164,6 +166,12 @@ Check(session.Html.Contains("<h1>Hello, Ada.</h1><p>2</p>") && model.Progress.Se
     "Binds, async actions with values, refreshes and signals must complete within each call.");
 session.Bind("tags", ["a", "c \"q\""]);
 Check(picked == "a,c \"q\"", "A test session binds every selected value of a multi-select.");
+session.Invoke("field", new Dictionary<string, string> { ["value"] = "7" }, type: "change", value: "a\"b\n", isChecked: false);
+Check(field is { Type: "change", Value: "a\"b\n", Checked: false } && field["value"] == "7", "Field state is separate from data attributes.");
+session.BeginInvoke("field", value: "", isChecked: true);
+session.WaitUntil(() => field is { Value: "", Checked: true });
+session.Invoke("field");
+Check(field is { Type: "click", Value: null, Checked: null }, "Omitted field state stays null.");
 var statusRenders = sessionProbe.StatusRenders;
 session.Invoke("status");
 Check(sessionProbe.StatusRenders == statusRenders + 1 && session.Html.Contains("data-region=\"status\""), "Region-only refreshes keep Html current.");
@@ -171,6 +179,51 @@ try { session.Invoke("fail"); throw new Exception("A failing action did not thro
 catch (InvalidOperationException e) when (e.Message.Contains("fail") && e.InnerException?.Message == "boom") { checks++; }
 Check(session.Errors.Count == 1, "Session errors must be collected.");
 Check(session.Diagnostics.Count == 0, "A correctly wired window reports no diagnostics: " + string.Join("; ", session.Diagnostics));
+
+// Background calls run on the session's thread, in order, even when the first one yields.
+var sessionThread = Environment.CurrentManagedThreadId;
+var calls = new List<int>();
+var releaseCall = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var posted = Task.Run(() =>
+{
+    var first = testWindow.InvokeAsync(async () =>
+    {
+        calls.Add(Environment.CurrentManagedThreadId);
+        await releaseCall.Task;
+        calls.Add(Environment.CurrentManagedThreadId);
+        model.Name = "first";
+    });
+    var second = testWindow.InvokeAsync(() =>
+    {
+        calls.Add(Environment.CurrentManagedThreadId);
+        model.Name += " second";
+    });
+    return (first, second);
+});
+session.WaitUntil(() => posted.IsCompleted);
+var (firstCall, secondCall) = posted.GetAwaiter().GetResult();
+Check(calls.Count == 1, "The second callback must wait for the first.");
+releaseCall.SetResult();
+session.WaitUntil(() => firstCall.IsCompleted && secondCall.IsCompleted);
+Check(firstCall.IsCompletedSuccessfully && secondCall.IsCompletedSuccessfully && calls.SequenceEqual([sessionThread, sessionThread, sessionThread])
+    && session.Html.Contains("first second"), "Invocations must resume on the session thread and render in order.");
+var direct = testWindow.InvokeAsync(async () =>
+{
+    await Task.Yield();
+    if (Environment.CurrentManagedThreadId != sessionThread) throw new InvalidOperationException("Left the session context.");
+    await testWindow.InvokeAsync(() => model.Name = "nested");
+});
+session.WaitUntil(() => direct.IsCompleted);
+Check(direct.IsCompletedSuccessfully && session.Html.Contains("nested"), "Nested invocations must use the session context.");
+var failedCall = Task.Run(() => testWindow.InvokeAsync(() => throw new InvalidOperationException("callback")));
+session.WaitUntil(() => failedCall.IsCompleted);
+Check(failedCall.Exception?.InnerException?.Message == "callback", "The caller receives callback exceptions.");
+
+var recovered = Task.Run(() => testWindow.InvokeAsync(() => model.Name = "recovered"));
+session.WaitUntil(() => recovered.IsCompleted);
+Check(recovered.IsCompletedSuccessfully && session.Html.Contains("recovered"), "A failed callback must not block later calls.");
+testWindow.CloseForTest();
+Check(testWindow.InvokeAsync(() => model.Name = "closed").IsCanceled && model.Name == "recovered", "A closed window rejects callbacks.");
 
 // Refresh.None: bindings and actions update state without rendering; an explicit refresh shows the final state.
 // The other forms of refresh: (a named null, a positional null, a string? variable) still compile and render the page.

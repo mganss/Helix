@@ -26,6 +26,7 @@ Rules that prevent most bugs:
 - **Write the lambda's parameter type** in `Bind`: `(string v) =>`, `(bool v) =>`. An untyped lambda can match several overloads.
 - **Give repeated and interactive elements a stable `id` or `data-key`**, so focus, selection and scroll survive renders.
 - **Focus or scroll from C#, not script:** inside a handler, `window.AfterRender.Focus("search")`, `.ScrollIntoView("row-7")` or `.ScrollToEnd("log")` applies after its render, so the element may be new.
+- From background tasks, await `window.Ready`, then use `await window.InvokeAsync(() => page.Reload())` to change state on the UI thread and render. Async callbacks work too.
 - **Long work goes in async handlers** that take the token: `window.On("import", async (e, token) => { state.Busy = true; await window.RefreshAsync(); ... })`. Different handlers run concurrently; repeated calls of one handler run in order. Add `concurrency: ActionConcurrency.IgnoreWhileRunning` to drop clicks while it runs.
 - **Searches and previews use `OnLatest`:** `window.OnLatest("search", (e, token) => service.SearchAsync(e["q"], token), r => state.Results = r, refresh: "results")`. Only the newest result applies and renders; the loader must not change state.
 - **Don't name a lambda parameter `_` if the body uses `_ =` as a discard.** Inside the lambda, `_` is then the parameter.
@@ -56,7 +57,7 @@ If something truly needs script (a canvas, a 60 fps drag), use a hook: `<canvas 
    session.Invoke("greet");
    if (!session.Html.Contains("Hello, Ada.")) throw new Exception(session.Html);
    ```
-   Each call waits for the handler and its render. `session.Errors` lists exceptions; `session.Diagnostics` lists misspelled actions in the markup and misspelled regions, and should be empty; `session.Effects` lists what `AfterRender` queued; `session.Prints` lists print dialogs, printing and PDFs (nothing is printed or written); `session.Finds` lists find in page requests (`session.FindMatches` sets the count `FindAsync` returns; the page is not searched).
+   Both `Invoke` and `BeginInvoke` accept field state separately from `data-value-*` attributes, as in `session.Invoke("check", type: "change", value: "7", isChecked: false)`. `Invoke` waits for the handler and its render. `BeginInvoke` returns immediately. `session.Errors` lists exceptions; `session.Diagnostics` lists misspelled actions in the markup and misspelled regions, and should be empty; `session.Effects` lists what `AfterRender` queued; `session.Prints` lists print dialogs, printing and PDFs (nothing is printed or written); `session.Finds` lists find in page requests (`session.FindMatches` sets the count `FindAsync` returns; the page is not searched).
 3. **Run it with debugging:** `$env:HELIX_DEBUG = "1"; dotnet run` (in a Linux shell, `HELIX_DEBUG=1 dotnet run`). This opens dev tools on F12, writes page `console` output to stderr, and shows C# exceptions and diagnostics (wiring mistakes) over the page. With `dotnet watch` instead of `dotnet run`, edits to `.cshtml`, C# and `assets/` files apply to the running window, which keeps its state; edits that hot reload cannot apply restart the app.
 4. **Drive the real app and look at it** (works with the published executable too):
    ```bash

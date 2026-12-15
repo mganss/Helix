@@ -33,6 +33,8 @@ internal static class ScriptingChecks
         window.On("hide-hook", _ => state.ShowHook = false);
         window.On("details", e => state.DetailsOpen = e["open"] == "true");
         window.On("toggled", e => state.Count($"toggled-{e.Open}"));
+        window.On("insert", _ => state.InsertModal = true);
+        window.On("dismiss", _ => { state.InsertModal = false; state.Count("dismiss"); });
         window.On("modal", e => state.ModalOpen = e["open"] == "true");
         window.On("modal-closed", _ => { state.ModalOpen = false; state.Count("modalclosed"); });
         window.MapResources("dyn/", path => ResourceResponse.Text("hello " + path));
@@ -73,6 +75,15 @@ internal static class ScriptingChecks
         await script("document.getElementById('modal').close()");
         await waitFor("document.getElementById('log').textContent.includes('modalclosed=1')", "true");
         await expect("document.getElementById('modal').open", "false");
+
+        // A newly inserted dialog already has open. Promoting it to modal must not queue a close event.
+        await script("helix.invoke('insert')");
+        await waitFor("!!document.querySelector('#inserted:modal')", "true");
+        await script("requestAnimationFrame(() => requestAnimationFrame(() => window.modalReady = true))");
+        await waitFor("window.modalReady", "true");
+        await expect("!!document.querySelector('#inserted:modal')", "true");
+        await script("document.getElementById('inserted').close()");
+        await waitFor("document.getElementById('log').textContent.includes('dismiss=1')", "true");
 
         // pointerdown and pointerup reach on: handlers.
         await script("const p=document.getElementById('press'); p.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); p.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}))");

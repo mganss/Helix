@@ -208,6 +208,10 @@
     }
     @await Region("fx", () => new EffectRegion { Show = State.EffectRegionShown })
     <details id="details" open="@State.DetailsOpen" on:toggle="toggled"><summary>more</summary>details</details>
+    @if (State.InsertModal)
+    {
+        <dialog id="inserted" data-modal open on:close="dismiss">inserted</dialog>
+    }
     <dialog id="modal" data-modal open="@State.ModalOpen" on:close="modal-closed">modal</dialog>
     <script>
         helix.hook('counter', {
