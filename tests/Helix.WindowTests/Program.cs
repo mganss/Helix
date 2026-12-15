@@ -177,7 +177,7 @@ internal static class Program
                 await DesktopChecks.Run(window, Script, Expect);
                 await DesktopChecks.RunLast(window, Script, () => Volatile.Read(ref runReturned));
             }
-            catch (Exception e) { failures.Add(e.Message); }
+            catch (Exception e) { failures.Add(e.ToString()); }
             finally { if (!window.Closed.IsCancellationRequested) _ = window.CloseAsync(); DesktopChecks.CloseSecond(); }
         });
         window.Run();

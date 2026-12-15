@@ -402,12 +402,15 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         if (handle == 0 && headless is null) return Task.FromException(new InvalidOperationException("The window is not running."));
         if (Environment.CurrentManagedThreadId == uiThread) return callback();
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // A posted close can run before a WaitAsync continuation. Settle the same task from both paths.
+        var registration = Closed.Register(() => completion.TrySetCanceled(Closed));
         Enqueue(async _ =>
         {
             try { await callback(); completion.TrySetResult(); }
             catch (Exception e) { completion.TrySetException(e); }
+            finally { registration.Dispose(); }
         }, null);
-        return completion.Task.WaitAsync(Closed);
+        return completion.Task;
     }
 
     private bool Enqueue(SendOrPostCallback callback, object? state)

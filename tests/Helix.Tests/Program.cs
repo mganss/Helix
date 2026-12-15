@@ -5,6 +5,20 @@ using Helix.Tests.Views;
 if (args is ["--write-stderr", var line]) { StandardError.Write(line); return; }
 var checks = 0;
 void Check(bool condition, string message) { checks++; if (!condition) throw new Exception(message); }
+// Keep the only worker busy while the UI processes a posted close, so no pool continuation can win the race.
+if (args is ["--close-race"])
+{
+    await Task.Yield();
+    var closingWindow = new DesktopWindow(new WindowOptions(), () => Task.FromResult("<p>closing</p>"));
+    var closingSession = Helix.Testing.HelixTestSession.Start(closingWindow);
+    Task? dispatched = null;
+    var caller = new Thread(() => dispatched = closingWindow.InvokeAsync(() => closingSession.Post(_ => closingWindow.CloseForTest(), null)));
+    caller.Start();
+    caller.Join();
+    closingSession.WaitUntil(() => closingWindow.Closed.IsCancellationRequested);
+    Check(dispatched!.IsCompletedSuccessfully, "Closing cancelled an already completed UI callback: " + dispatched.Status);
+    return;
+}
 var dangerous = "\"><script>alert('&')</script>";
 var view = new Encoding { Text = dangerous, Disabled = false };
 var first = await view.RenderAsync();
@@ -224,6 +238,15 @@ session.WaitUntil(() => recovered.IsCompleted);
 Check(recovered.IsCompletedSuccessfully && session.Html.Contains("recovered"), "A failed callback must not block later calls.");
 testWindow.CloseForTest();
 Check(testWindow.InvokeAsync(() => model.Name = "closed").IsCanceled && model.Name == "recovered", "A closed window rejects callbacks.");
+
+var closeRace = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, ["--close-race"]);
+closeRace.Environment["DOTNET_ThreadPool_ForceMinWorkerThreads"] = "1";
+closeRace.Environment["DOTNET_ThreadPool_ForceMaxWorkerThreads"] = "1";
+using (var child = System.Diagnostics.Process.Start(closeRace)!)
+{
+    child.WaitForExit();
+    Check(child.ExitCode == 0, "A posted close must preserve the result of a completed callback.");
+}
 
 // Refresh.None: bindings and actions update state without rendering; an explicit refresh shows the final state.
 // The other forms of refresh: (a named null, a positional null, a string? variable) still compile and render the page.
