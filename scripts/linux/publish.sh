@@ -3,13 +3,14 @@
 # Binaries depend on the glibc of the machine that builds them: publish on the oldest Ubuntu you support.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-for sample in HelloWorld Minimal Workbench; do
+for sample in HelloWorld Minimal Workbench Showcase; do
   dotnet publish samples/$sample/$sample.csproj -c Release -r linux-x64 -o artifacts/linux/$sample --nologo
 done
 size() { stat -c %s "$1"; }
 minimal=$(size artifacts/linux/Minimal/Minimal)
 interactive=$(size artifacts/linux/HelloWorld/HelloWorld)
 workbench=$(size artifacts/linux/Workbench/Workbench)
+showcase=$(size artifacts/linux/Showcase/Showcase)
 glibc=$(ldd --version 2>&1 | awk 'NR == 1 { print $NF }')
 cat > artifacts/linux/size-report.json <<EOF
 {
@@ -18,6 +19,7 @@ cat > artifacts/linux/size-report.json <<EOF
     "minimalExecutableBytes": $minimal,
     "interactiveExecutableBytes": $interactive,
     "workbenchExecutableBytes": $workbench,
+    "showcaseExecutableBytes": $showcase,
     "webViewRuntimeIncluded": false
 }
 EOF
