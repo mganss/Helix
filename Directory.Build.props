@@ -6,10 +6,36 @@
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NuGetAudit>false</NuGetAudit>
-    <Version>0.4.0</Version>
+    <!-- CI builds set CI_BUILD_VERSION to <major>.<minor>.<run number> (.github/workflows/build.yml); local builds are this. -->
+    <CI_Build_Version Condition="'$(CI_BUILD_VERSION)' == ''">0.4.0</CI_Build_Version>
+    <Version>$(CI_Build_Version)</Version>
+    <AssemblyVersion>0.4.0.0</AssemblyVersion>
+    <FileVersion>$(CI_Build_Version).0</FileVersion>
     <!-- The other OS's build folders are not sources either. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
   </PropertyGroup>
+  <!-- NuGet metadata of the packed projects: src/Helix, tools/Helix.Probe and templates. -->
+  <PropertyGroup>
+    <Authors>Michael Ganss</Authors>
+    <Copyright>Copyright (c) 2026 Michael Ganss</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/mganss/Helix</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/mganss/Helix.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>desktop;gui;razor;webview;webview2;webkitgtk;wkwebview;gtk;appkit;native-aot;windows;linux;macos</PackageTags>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <!-- CI builds map source paths for Source Link and are deterministic. -->
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)assets/branding/icon.png" Pack="true" PackagePath="/" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)docs/package-readme.md" Pack="true" PackagePath="/README.md" Visible="false" />
+  </ItemGroup>
   <!-- One checkout builds on Windows and, through WSL or a share, on Linux and macOS: each OS restores and builds into its own folders. -->
   <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
     <BaseIntermediateOutputPath>obj/linux/</BaseIntermediateOutputPath>

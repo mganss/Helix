@@ -6,15 +6,22 @@ using System.Text.Json;
 
 namespace Helix;
 
+/// <summary>Settings a <see cref="DesktopWindow"/> is created with.</summary>
 public sealed record WindowOptions
 {
+    /// <summary>The window's title.</summary>
     public string Title { get; init; } = "Helix";
+    /// <summary>The initial width in device-independent pixels.</summary>
     public int Width { get; init; } = 960;
+    /// <summary>The initial height in device-independent pixels.</summary>
     public int Height { get; init; } = 640;
+    /// <summary>The smallest width the user can resize the window to.</summary>
     public int MinimumWidth { get; init; } = 320;
+    /// <summary>The smallest height the user can resize the window to.</summary>
     public int MinimumHeight { get; init; } = 200;
     /// <summary>Opaque ARGB backing color shown while the browser is rendering a resized viewport. Match the page background.</summary>
     public uint BackgroundColor { get; init; } = 0xFFFFFFFF;
+    /// <summary>A folder whose files the page can load from <see cref="DesktopWindow.Origin"/>, after mapped and embedded resources.</summary>
     public string? AssetDirectory { get; init; }
     /// <summary>Stable application name for per-user data. Defaults to the executable's name; independent of <see cref="Title"/>.</summary>
     public string? AppId { get; init; }
@@ -85,7 +92,9 @@ public sealed class WebView2RuntimeNotFoundException() : BrowserEngineNotFoundEx
 /// <summary>An uncaught error or unhandled promise rejection in the page, reported through <see cref="DesktopWindow.UnhandledException"/>.</summary>
 public sealed class HelixScriptException(string message, string? scriptStack) : Exception(message)
 {
+    /// <summary>The page's JavaScript stack trace, when it had one.</summary>
     public string? ScriptStack { get; } = scriptStack;
+    /// <summary>The message followed by <see cref="ScriptStack"/>.</summary>
     public override string ToString() => ScriptStack is null ? Message : Message + Environment.NewLine + ScriptStack;
 }
 
@@ -132,7 +141,9 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     private readonly bool debug = options.ResolveDebug();
     private bool hasRun;
     private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    /// <summary>Completes when the page has loaded and its bridge is connected; cancelled when the window closes first.</summary>
     public Task Ready => ready.Task;
+    /// <summary>Exceptions from handlers, renders and the page (<see cref="HelixScriptException"/>). Without a subscriber they are written to stderr.</summary>
     public event Action<Exception>? UnhandledException;
     /// <summary>Page <c>console</c> output (level: log, info, warn, error, debug), in <see cref="WindowOptions.Debug"/> mode.
     /// Without a subscriber it is written to stderr.</summary>
@@ -141,6 +152,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     /// is missing. Each is reported
     /// once, on the UI thread. Without a subscriber they are written to stderr; in <see cref="WindowOptions.Debug"/> mode the page shows them too.</summary>
     public event Action<HelixDiagnostic>? Diagnostic;
+    /// <summary>Cancelled when the window closes.</summary>
     public CancellationToken Closed => lifetime.Token;
     /// <summary>The origin pages and resources are served from: <c>https://app.helix.local/</c> on Windows, <c>helix://app/</c> on
     /// Linux and macOS, where WebKit cannot serve https itself. Pages that use relative URLs need neither.</summary>
@@ -216,6 +228,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         bindingRefresh[name] = refresh;
         if (update == BindingUpdate.Change) changeBindings.Add(name);
     }
+    /// <summary>Binds a text field, or any field, to its value as text.</summary>
     public void Bind(string name, Action<string> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) =>
         AddBinding(name, e => setter(e.Text()), refresh, update);
     /// <summary>Binds a number field or slider. Values that are not numbers yet (an empty field, a lone minus sign) are skipped.
@@ -324,7 +337,9 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     /// <summary>Pushes a value to elements with <c>data-signal-text</c>, <c>-attr</c>, <c>-style</c> or <c>-class</c>, without rendering.
     /// Safe from any thread and at any rate: the latest value wins and the page applies changes once per frame.</summary>
     public void Signal(string name, string? value) => SetSignal(name, JsonValue.String(value));
+    /// <summary>Pushes a number as <see cref="Signal(string, string?)"/> does; NaN and infinities are sent as null.</summary>
     public void Signal(string name, double value) => SetSignal(name, double.IsFinite(value) ? JsonValue.Number(value) : JsonValue.Null);
+    /// <summary>Pushes true or false as <see cref="Signal(string, string?)"/> does.</summary>
     public void Signal(string name, bool value) => SetSignal(name, JsonValue.Boolean(value));
     private void SetSignal(string name, JsonValue value)
     {
@@ -360,6 +375,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         });
     }
 
+    /// <summary>Closes the window as its close button does; <see cref="Closing"/> can keep it open.</summary>
     public Task CloseAsync() => OnUiAsync(() => { Native.Command(handle, 3); return Task.CompletedTask; });
 
     /// <summary>Optional escape hatch: runs a script in the page and returns its result as JSON; normal form binding requires no JavaScript.</summary>
@@ -391,6 +407,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         finally { token.Free(); }
     }
 
+    /// <summary>Raises a <c>CustomEvent</c> named <paramref name="name"/> on the page's <c>window</c>, with <paramref name="value"/> as its <c>detail</c>.</summary>
     public Task SendAsync(string name, JsonElement value) => OnUiAsync(() =>
     {
         Post(writer => { writer.WriteString("kind", "event"); writer.WriteString("name", name); writer.WritePropertyName("value"); writer.WriteValue(FromElement(value)); });

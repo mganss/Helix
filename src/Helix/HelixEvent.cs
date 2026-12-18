@@ -48,6 +48,7 @@ public sealed class HelixEvent
 
     /// <summary>The DOM event name: click, dblclick, contextmenu, keydown, input, focus, blur, submit, ...</summary>
     public string Type { get; } = "";
+    /// <summary>The element's <c>data-value-*</c> attributes or the submitted form's fields, by name; for several fields with one name, the first.</summary>
     public IReadOnlyDictionary<string, string> Values { get; }
     /// <summary>A value by name, or an empty string when absent. For several fields with one name, the first.</summary>
     public string this[string name] => Values.TryGetValue(name, out var value) ? value : "";
@@ -57,6 +58,7 @@ public sealed class HelixEvent
     private readonly Dictionary<string, string[]>? multiple;
     /// <summary>The value of the field that carries the attribute or raised the event, if any.</summary>
     public string? Value { get; }
+    /// <summary>Whether the checkbox or radio button that raised the event is checked; null for other elements.</summary>
     public bool? Checked { get; }
     /// <summary>For toggle, close and cancel events: whether the details, popover or dialog is open now.</summary>
     public bool? Open { get; }
@@ -65,20 +67,27 @@ public sealed class HelixEvent
     public IReadOnlyList<string> Files { get; } = [];
     /// <summary>The hook that sent the event (<c>Type == "hook"</c>), from <c>ctx.send</c> or <c>ctx.invoke</c>.</summary>
     public string? Hook { get; }
+    /// <summary>For keyboard events: the DOM <c>key</c>, the character or key name such as <c>"a"</c> or <c>"Enter"</c>.</summary>
     public string? Key { get; }
+    /// <summary>For keyboard events: the DOM <c>code</c>, the physical key such as <c>"KeyA"</c>, whatever the layout.</summary>
     public string? Code { get; }
     /// <summary>Ctrl was held; on macOS ⌘ (Command), as in menus, hotkeys and the page's <c>.ctrl</c> filter.</summary>
     public bool Ctrl { get; }
+    /// <summary>Shift was held.</summary>
     public bool Shift { get; }
     /// <summary>Alt was held; on macOS ⌥ (Option).</summary>
     public bool Alt { get; }
     /// <summary>The Windows key (Super on Linux) was held; on macOS ⌃ (Control).</summary>
     public bool Meta { get; }
+    /// <summary>For mouse events: the DOM <c>button</c>, 0 for the main button, 1 the middle and 2 the secondary one.</summary>
     public int Button { get; }
     /// <summary>Pointer position in CSS pixels, relative to the page and to the screen.</summary>
     public double ClientX { get; }
+    /// <summary>The pointer's vertical position in CSS pixels, relative to the page's viewport.</summary>
     public double ClientY { get; }
+    /// <summary>The pointer's horizontal position in CSS pixels, relative to the screen.</summary>
     public double ScreenX { get; }
+    /// <summary>The pointer's vertical position in CSS pixels, relative to the screen.</summary>
     public double ScreenY { get; }
 
     private static string? String(JsonValue e, string name) => e[name] is { Kind: JsonKind.String } value ? value.GetString() : null;

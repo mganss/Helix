@@ -4,22 +4,24 @@
     <IsAotCompatible>true</IsAotCompatible>
     <PackageId>Helix.UI</PackageId>
     <Description>Reflection-free Razor views and a desktop host: WebView2 on Windows, GTK and WebKitGTK on Linux, AppKit and WKWebView on macOS.</Description>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- The summaries become IntelliSense for the package's users; a public member without one fails the build. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Helix.Tests" />
     <InternalsVisibleTo Include="Helix.WindowTests" />
-    <None Include="../../README.md" Pack="true" PackagePath="/" />
     <!-- NuGet imports build/<PackageId>.targets, so the file is packed under the package name. -->
     <None Include="build/Helix.targets" Pack="true" PackagePath="build/Helix.UI.targets;buildTransitive/Helix.UI.targets" />
     <!-- The page's messages are read and written with MicroJson: System.Text.Json would add well over 100 KB to every app. -->
     <PackageReference Include="MicroJson" Version="2.0.17" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3800.47" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" />
-    <!-- The loader ships in the package for win-x64 only; builds on Windows copy it next to the app, Linux builds do not. -->
+    <!-- The package ships the win-x64 and win-arm64 loaders, and NuGet picks the one for the app's runtime. Builds of this
+         repository on Windows copy the x64 loader next to the app; Linux and macOS builds do not. -->
     <None Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll" Link="WebView2Loader.dll" Pack="true" PackagePath="runtimes/win-x64/native"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
     <None Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll" Link="WebView2Loader.dll" Pack="true" PackagePath="runtimes/win-x64/native"
           Condition="!$([MSBuild]::IsOSPlatform('Windows'))" />
+    <None Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-arm64/native/WebView2Loader.dll" Link="arm64/WebView2Loader.dll" Pack="true" PackagePath="runtimes/win-arm64/native" Visible="false" />
   </ItemGroup>
 </Project>
 

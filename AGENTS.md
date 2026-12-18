@@ -48,6 +48,8 @@ On macOS (14 or later, with the .NET SDK and the Xcode Command Line Tools), from
 scripts/macos/check.sh       # build, managed checks, window tests, AOT publish and size report
 ```
 
+**Releasing.** The packages are `Helix.UI` (src/Helix), `Helix.Probe` and `Helix.UI.Templates`; their shared NuGet metadata is in `Directory.Build.props`, the nuget.org readme is `docs/package-readme.md`. `.github/workflows/build.yml` builds and checks every push on Windows, Linux and macOS (with SonarCloud on Windows) and packs version `0.4.<run number>`, writing that version into the templates. On a push to main it makes a draft GitHub release with the packages; publishing the release runs `publish.yml`, which pushes them to nuget.org. The minor version is in `build.yml` (`CI_BUILD_VERSION`); `Directory.Build.props` holds the version of local builds, which the committed templates reference. A version on nuget.org can't be replaced, only unlisted.
+
 Code that runs on one platform only is guarded with `OperatingSystem.IsWindows()`, `IsLinux()` or `IsMacOS()`, which Native AOT folds per target, so each executable keeps only its own host. Compare the size reports after a change.
 
 - **Keep the user's screen free.** `./scripts/hidden.ps1 <script.ps1 | program> [args]` runs any of these on a desktop that is never shown. Checks that need real input, the taskbar or the shared clipboard print `SKIP:` there, so a hidden run is not full verification: before a change that touches input, the taskbar or the clipboard is done, run `./scripts/window-tests.ps1` on the desktop on screen. Don't run changes on the user's desktop without asking first.

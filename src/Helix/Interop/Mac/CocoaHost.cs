@@ -3,7 +3,7 @@ using static Helix.Interop.Mac.ObjC;
 
 namespace Helix.Interop.Mac;
 
-/// <summary>An AppKit window with a WKWebView: the macOS host, written like <see cref="GtkHost"/>. Every call goes through the
+/// <summary>An AppKit window with a WKWebView: the macOS host, written like <see cref="Linux.GtkHost"/>. Every call goes through the
 /// Objective-C runtime (<see cref="ObjC"/>); delegates are classes Helix defines at run time with unmanaged methods.</summary>
 internal sealed unsafe partial class CocoaHost : WindowHost
 {

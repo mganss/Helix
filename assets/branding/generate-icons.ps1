@@ -201,7 +201,7 @@ $reverseBrush = New-Brush $top $bottom ('#A66B18', '#A62B54', '#632794', '#164D9
 $shadeBrush = New-Brush ([Drawing.PointF]::new(10, 0)) ([Drawing.PointF]::new(246, 0)) ([Drawing.Color]::FromArgb(0, 0, 0, 0), [Drawing.Color]::FromArgb(77, 0, 0, 0), [Drawing.Color]::FromArgb(0, 0, 0, 0)) (0, 0.5, 1)
 $frontPaths = $front | ForEach-Object { ConvertTo-GraphicsPath $_ }
 $reversePaths = $reverse | ForEach-Object { ConvertTo-GraphicsPath $_ }
-$images = foreach ($size in 16, 20, 24, 32, 40, 48, 64, 256) {
+$images = foreach ($size in 16, 20, 24, 32, 40, 48, 64, 128, 256) {
     $bitmap = [Drawing.Bitmap]::new($size, $size, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $graphics = [Drawing.Graphics]::FromImage($bitmap)
     $graphics.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
@@ -217,6 +217,9 @@ $images = foreach ($size in 16, 20, 24, 32, 40, 48, 64, 256) {
     $bitmap.Dispose()
     [pscustomobject]@{ Size = $size; Png = [HelixPng]::Encode($size, $size, $bgra) }
 }
+# The 128-pixel image is the NuGet packages' icon (Directory.Build.props), not part of the app icon.
+[IO.File]::WriteAllBytes((Join-Path $PSScriptRoot 'icon.png'), ($images | Where-Object Size -eq 128).Png)
+$images = @($images | Where-Object Size -ne 128)
 # ICONDIR, a 16-byte ICONDIRENTRY per image (a width of 0 means 256), then the PNG images.
 $ico = [IO.MemoryStream]::new()
 $writer = [IO.BinaryWriter]::new($ico)

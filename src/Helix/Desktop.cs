@@ -5,20 +5,40 @@ using static Helix.Interop.Win32;
 
 namespace Helix;
 
-public enum WindowState { Normal, Minimized, Maximized }
+/// <summary>Whether a window is restored, minimized or maximized.</summary>
+public enum WindowState
+{
+    /// <summary>Neither minimized nor maximized.</summary>
+    Normal,
+    /// <summary>Minimized to the taskbar or Dock.</summary>
+    Minimized,
+    /// <summary>Filling the screen's work area.</summary>
+    Maximized,
+}
 
 /// <summary>A material Windows 11 draws behind the page, seen through its transparent parts.</summary>
-public enum WindowBackdrop { None, Mica, Acrylic }
+public enum WindowBackdrop
+{
+    /// <summary>No material: the window's own background.</summary>
+    None,
+    /// <summary>Mica, an opaque material tinted by the desktop wallpaper.</summary>
+    Mica,
+    /// <summary>Acrylic, a translucent blur of what is behind the window.</summary>
+    Acrylic,
+}
 
 /// <summary>A window's outer position and size in device-independent pixels (96 per inch).</summary>
 public readonly record struct WindowBounds(int X, int Y, int Width, int Height);
 
+/// <summary>The argument of <see cref="DesktopWindow.Closing"/>.</summary>
 public sealed class WindowClosingEventArgs
 {
     /// <summary>Set to keep the window open, for example to hide it to the tray or ask about unsaved work.</summary>
     public bool Cancel { get; set; }
 }
 
+/// <summary>The argument of <see cref="DesktopWindow.LinkOpening"/>.</summary>
+/// <param name="uri">The address the user clicked.</param>
 public sealed class LinkOpeningEventArgs(string uri)
 {
     /// <summary>The http, https or mailto address the user clicked.</summary>
@@ -27,10 +47,15 @@ public sealed class LinkOpeningEventArgs(string uri)
     public bool Cancel { get; set; }
 }
 
+/// <summary>An entry of a file dialog's type list.</summary>
+/// <param name="Name">The label shown, such as <c>"Images"</c>.</param>
+/// <param name="Pattern">Wildcards separated by semicolons, such as <c>"*.png;*.jpg"</c>.</param>
 public sealed record FileFilter(string Name, string Pattern);
 
+/// <summary>Settings for the open, save and folder dialogs of <see cref="DesktopWindow"/>.</summary>
 public sealed record FileDialogOptions
 {
+    /// <summary>The dialog's title; null uses the system's.</summary>
     public string? Title { get; init; }
     /// <summary>The suggested file name (save) or initially typed name (open).</summary>
     public string? FileName { get; init; }
@@ -42,15 +67,52 @@ public sealed record FileDialogOptions
     public string? DefaultExtension { get; init; }
 }
 
-public enum MessageButtons { Ok, OkCancel, YesNo, YesNoCancel }
-public enum MessageIcon { None, Information, Warning, Error, Question }
-public enum MessageResult { Ok, Cancel, Yes, No }
+/// <summary>The buttons of <see cref="DesktopWindow.ShowMessageAsync"/>.</summary>
+public enum MessageButtons
+{
+    /// <summary>OK.</summary>
+    Ok,
+    /// <summary>OK and Cancel.</summary>
+    OkCancel,
+    /// <summary>Yes and No.</summary>
+    YesNo,
+    /// <summary>Yes, No and Cancel.</summary>
+    YesNoCancel,
+}
+/// <summary>The icon of <see cref="DesktopWindow.ShowMessageAsync"/>.</summary>
+public enum MessageIcon
+{
+    /// <summary>No icon.</summary>
+    None,
+    /// <summary>An information icon.</summary>
+    Information,
+    /// <summary>A warning icon.</summary>
+    Warning,
+    /// <summary>An error icon.</summary>
+    Error,
+    /// <summary>A question mark.</summary>
+    Question,
+}
+/// <summary>The button the user chose in <see cref="DesktopWindow.ShowMessageAsync"/>.</summary>
+public enum MessageResult
+{
+    /// <summary>OK.</summary>
+    Ok,
+    /// <summary>Cancel, or the dialog was closed without a choice.</summary>
+    Cancel,
+    /// <summary>Yes.</summary>
+    Yes,
+    /// <summary>No.</summary>
+    No,
+}
 
 /// <summary>A native menu entry. <see cref="Id"/> is what a menu returns when the entry is chosen.
 /// Put <c>&amp;</c> before a letter of <see cref="Text"/> to make it the access key.</summary>
 public sealed record MenuItem(string Id, string Text)
 {
+    /// <summary>Whether the entry can be chosen; a disabled entry is greyed out.</summary>
     public bool Enabled { get; init; } = true;
+    /// <summary>Whether the entry shows a check mark.</summary>
     public bool Checked { get; init; }
     /// <summary>Entries of a submenu. Its own <see cref="Id"/> is never returned.</summary>
     public IReadOnlyList<MenuItem>? Items { get; init; }
@@ -62,20 +124,43 @@ public sealed record MenuItem(string Id, string Text)
         init { shortcut = value; ShellNative.ShortcutLabel ??= DesktopWindow.ShortcutLabel; } // Only apps that set shortcuts keep their parser.
     }
     private readonly string? shortcut;
+    /// <summary>A line between groups of entries.</summary>
     public static MenuItem Separator { get; } = new("", "");
     internal bool IsSeparator => Text.Length == 0;
 }
 
-public enum ProgressState { Normal, Paused, Error, Indeterminate }
+/// <summary>How <see cref="DesktopWindow.SetProgress"/> shows progress on the taskbar button.</summary>
+public enum ProgressState
+{
+    /// <summary>A green bar.</summary>
+    Normal,
+    /// <summary>A yellow bar.</summary>
+    Paused,
+    /// <summary>A red bar.</summary>
+    Error,
+    /// <summary>A moving bar without a value, for work of unknown length.</summary>
+    Indeterminate,
+}
 
 /// <summary>What a drop target may do with dragged files, and what it did (<see cref="DesktopWindow.StartDragAsync"/>).</summary>
 [Flags]
-public enum DragEffect { None = 0, Copy = 1, Move = 2, Link = 4 }
+public enum DragEffect
+{
+    /// <summary>Nothing: the drag was cancelled or refused.</summary>
+    None = 0,
+    /// <summary>The target copies the files.</summary>
+    Copy = 1,
+    /// <summary>The target moves the files.</summary>
+    Move = 2,
+    /// <summary>The target creates links to the files.</summary>
+    Link = 4,
+}
 
 /// <summary>The system's app theme (on macOS the appearance, accent colour and Increase Contrast). Pages also get it as <c>data-system-theme</c>, <c>data-high-contrast</c> and the
 /// <c>--system-accent</c> CSS property on &lt;html&gt;; CSS <c>prefers-color-scheme</c> follows it as well.</summary>
 public sealed record SystemTheme(bool IsDark, string AccentColor, bool HighContrast)
 {
+    /// <summary><c>"dark"</c> or <c>"light"</c>.</summary>
     public string Name => IsDark ? "dark" : "light";
     /// <summary>The theme now. Views can read it while rendering, e.g. <c>data-bs-theme="@SystemTheme.Current.Name"</c>.</summary>
     public static SystemTheme Current { get; private set; } = Read();
@@ -89,6 +174,7 @@ public sealed record SystemTheme(bool IsDark, string AccentColor, bool HighContr
     }
 }
 
+/// <summary>Opening files and links, the Recycle Bin, and link protocols registered for the app.</summary>
 public static class Shell
 {
     /// <summary>Opens a URL, document or folder with its default application. Validate targets that come from users or the page.</summary>
@@ -158,6 +244,7 @@ public static class Startup
     }
 }
 
+/// <summary>A change reported by <see cref="DesktopWindow.PowerChanged"/>.</summary>
 public enum PowerChange
 {
     /// <summary>The computer is about to sleep or hibernate.</summary>
@@ -169,10 +256,20 @@ public enum PowerChange
     /// <summary>The computer switched to battery power.</summary>
     Battery,
 }
-public enum SessionChange { Lock, Unlock }
+/// <summary>A change reported by <see cref="DesktopWindow.SessionChanged"/>.</summary>
+public enum SessionChange
+{
+    /// <summary>The user locked the session.</summary>
+    Lock,
+    /// <summary>The user unlocked the session.</summary>
+    Unlock,
+}
+/// <summary>Why <see cref="DesktopWindow.SessionEnding"/> was raised.</summary>
 public enum SessionEndReason
 {
+    /// <summary>The computer is shutting down or restarting.</summary>
     Shutdown,
+    /// <summary>The user is signing out.</summary>
     Logoff,
     /// <summary>An installer or update needs the app's files (Restart Manager); Windows itself keeps running.</summary>
     CloseApp,
@@ -180,7 +277,17 @@ public enum SessionEndReason
 
 /// <summary>The window system an app's windows use. Window position, <c>Topmost</c>, <c>Flash</c> and <c>AddHotKey</c> work on
 /// Windows, X11 and macOS, not on Wayland.</summary>
-public enum WindowSystem { Windows, X11, Wayland, MacOS }
+public enum WindowSystem
+{
+    /// <summary>Windows.</summary>
+    Windows,
+    /// <summary>X11 on Linux, including XWayland.</summary>
+    X11,
+    /// <summary>Wayland on Linux.</summary>
+    Wayland,
+    /// <summary>macOS.</summary>
+    MacOS,
+}
 
 /// <summary>State of the computer and the user's session, for every window.</summary>
 public static unsafe class Desktop
@@ -283,6 +390,7 @@ public sealed class TrayIcon : IDisposable
     private string tooltip;
     internal TrayIcon(DesktopWindow owner, string tooltip) { this.owner = owner; this.tooltip = tooltip; }
 
+    /// <summary>The text shown when the pointer rests on the icon.</summary>
     public string Tooltip
     {
         get => tooltip;
@@ -305,12 +413,15 @@ public sealed class TrayIcon : IDisposable
     public IReadOnlyList<MenuItem> Menu { get; set; } = [];
     /// <summary>Left click or Enter on the icon.</summary>
     public event Action? Click;
+    /// <summary>An entry of <see cref="Menu"/> was chosen; the argument is its id.</summary>
     public event Action<string>? MenuItemClicked;
+    /// <summary>The user clicked a notification shown with <see cref="ShowNotification(string, string)"/>.</summary>
     public event Action? NotificationClicked;
 
     /// <summary>Shows a Windows notification from this icon. Windows 10 and 11 display it as a toast.</summary>
     public void ShowNotification(string title, string text) => owner.OnHost(host => host.TrayNotify(title, text));
     internal void ShowNotification(string title, string text, uint infoFlags, bool legacy) => owner.OnHost(host => host.TrayNotify(title, text, infoFlags, legacy));
+    /// <summary>Removes the icon from the notification area.</summary>
     public void Dispose() => owner.RemoveTray(this);
 
     internal void OnClick() => Click?.Invoke();
@@ -328,6 +439,7 @@ public sealed class HotKey : IDisposable
 
     /// <summary>The combination as it was given, for example <c>"ctrl+alt+space"</c>.</summary>
     public string Keys { get; }
+    /// <summary>Unregisters the combination. Calling it again does nothing.</summary>
     public void Dispose()
     {
         if (Disposed) return;

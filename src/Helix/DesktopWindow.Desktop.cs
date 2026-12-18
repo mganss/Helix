@@ -35,11 +35,13 @@ public sealed partial class DesktopWindow : IWindowEvents
     /// <summary>Completes after the window has closed and released its resources.</summary>
     public Task Completion => closedCompletion.Task;
 
+    /// <summary>The title bar text; <see cref="WindowOptions.Title"/> until set.</summary>
     public string Title
     {
         get => title.Length == 0 ? options.Title : title;
         set { title = value; OnHost(host => host.SetTitle(value)); }
     }
+    /// <summary>Whether the window stays above other apps' windows.</summary>
     public bool Topmost
     {
         get => topmost;
@@ -60,17 +62,25 @@ public sealed partial class DesktopWindow : IWindowEvents
     private double zoom = 1;
     /// <summary>The <see cref="WindowOptions.Backdrop"/> in effect once the window exists: None where Windows has no backdrops.</summary>
     public WindowBackdrop Backdrop => handle == 0 ? WindowBackdrop.None : Host.Backdrop;
+    /// <summary>Whether the window is restored, minimized or maximized; Normal before it exists.</summary>
     public WindowState State => handle == 0 ? WindowState.Normal : Host.State;
+    /// <summary>Whether the window exists and is shown, not hidden.</summary>
     public bool IsVisible => handle != 0 && Host.IsVisible;
     /// <summary>The outer bounds in device-independent pixels.</summary>
     public WindowBounds Bounds => handle == 0 ? new(0, 0, options.Width, options.Height) : Host.GetBounds();
+    /// <summary>Moves and sizes the window; <paramref name="bounds"/> are outer bounds in device-independent pixels.</summary>
     public void SetBounds(WindowBounds bounds) => OnHost(host => host.SetBounds(bounds));
     /// <summary>Centers the window on its monitor's work area.</summary>
     public void Center() => OnHost(host => host.Center());
+    /// <summary>Shows a hidden window.</summary>
     public void Show() => OnHost(host => host.Show(WindowHost.ShowNormal));
+    /// <summary>Hides the window and its taskbar button; the window keeps running.</summary>
     public void Hide() => OnHost(host => host.Show(WindowHost.ShowHide));
+    /// <summary>Minimizes the window.</summary>
     public void Minimize() => OnHost(host => host.Show(WindowHost.ShowMinimized));
+    /// <summary>Maximizes the window; does nothing when it is not resizable.</summary>
     public void Maximize() { if (options.Resizable) OnHost(host => host.Show(WindowHost.ShowMaximized)); }
+    /// <summary>Restores a minimized or maximized window to its normal size.</summary>
     public void Restore() => OnHost(host => host.Show(WindowHost.ShowRestore));
     /// <summary>Shows, restores and brings the window to the foreground.</summary>
     public void Activate() => OnHost(host => host.Activate());
@@ -168,6 +178,7 @@ public sealed partial class DesktopWindow : IWindowEvents
 
     /// <summary>Shows a native popup menu at the mouse pointer and returns the chosen entry's id, or null.</summary>
     public Task<string?> ShowMenuAsync(IReadOnlyList<MenuItem> items) => OnUiAsync(() => Host.TrackMenu(items, tray: false));
+    /// <summary>Shows a native message box and returns the chosen button. The title defaults to the window's <see cref="Title"/>.</summary>
     public Task<MessageResult> ShowMessageAsync(string text, string? title = null, MessageButtons buttons = MessageButtons.Ok, MessageIcon icon = MessageIcon.None) =>
         OnUiAsync(() => Host.ShowMessage(text, title ?? Title, buttons, icon));
     /// <summary>Returns the chosen file, or null when cancelled.</summary>
@@ -179,6 +190,7 @@ public sealed partial class DesktopWindow : IWindowEvents
     /// <summary>Returns the chosen path, or null when cancelled. Overwriting an existing file is confirmed by the dialog.</summary>
     public Task<string?> SaveFileAsync(FileDialogOptions? options = null) =>
         OnUiAsync(() => Host.FileDialog(true, false, false, options ?? new())?[0]);
+    /// <summary>Returns the chosen folder, or null when cancelled.</summary>
     public Task<string?> PickFolderAsync(FileDialogOptions? options = null) =>
         OnUiAsync(() => Host.FileDialog(false, true, false, options ?? new())?[0]);
 

@@ -6,6 +6,7 @@ namespace Helix;
 /// <summary>A static Razor window. The interactive DesktopWindow API is trimmed away when unused.</summary>
 public static class StaticWindow
 {
+    /// <summary>Renders <paramref name="view"/> once and shows it in a window until the window closes. Call on the main thread.</summary>
     public static unsafe void Run(WindowOptions options, RazorView view)
     {
         Native.ThrowIfUnsupported();

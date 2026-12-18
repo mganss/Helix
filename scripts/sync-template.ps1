@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
-$version = @(([xml](Get-Content (Join-Path $repo 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
+# The version CI builds with (CI_BUILD_VERSION), else the local one from Directory.Build.props.
+$version = if ($env:CI_BUILD_VERSION) { $env:CI_BUILD_VERSION } else { ([xml](Get-Content (Join-Path $repo 'Directory.Build.props') -Raw)).SelectSingleNode('//CI_Build_Version').InnerText }
 $source = Join-Path $repo 'samples/HelloWorld'
 $destination = Join-Path $repo 'templates/helix'
 New-Item -ItemType Directory -Force (Join-Path $destination 'assets') | Out-Null

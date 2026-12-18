@@ -37,20 +37,23 @@ macOS (see [macOS](#macos)):
 
 ### Create an app
 
-The library's package is `Helix.UI`. It is not on nuget.org yet: build the packages from a clone and install the templates:
+The library's package is `Helix.UI`, the templates are in `Helix.UI.Templates` and the `helix-probe` tool is `Helix.Probe`. Install the templates from nuget.org and create an app:
+
+```powershell
+dotnet new install Helix.UI.Templates
+dotnet new helix -n MyApp
+dotnet run --project MyApp
+```
+
+To try a build of your own clone instead, pack it, install its templates and point the app at the local packages:
 
 ```powershell
 git clone https://github.com/mganss/Helix.git
 cd Helix
 dotnet pack src/Helix -c Release -o artifacts/packages
 dotnet pack tools/Helix.Probe -c Release -o artifacts/packages
-dotnet pack templates/Helix.Templates.csproj -c Release -o artifacts/packages
-dotnet new install ./artifacts/packages/Helix.Templates.0.4.0.nupkg
-```
-
-Create an app next to the clone and point it at the local packages:
-
-```powershell
+dotnet pack templates/Helix.UI.Templates.csproj -c Release -o artifacts/packages
+dotnet new install ./artifacts/packages/Helix.UI.Templates.0.4.0.nupkg --force
 cd ..
 dotnet new helix -n MyApp
 dotnet new nugetconfig -o MyApp

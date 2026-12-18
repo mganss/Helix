@@ -1,7 +1,15 @@
 namespace Helix;
 
 /// <summary>What a <see cref="RenderEffect"/> does to its element.</summary>
-public enum RenderEffectKind { Focus, ScrollIntoView, ScrollToEnd }
+public enum RenderEffectKind
+{
+    /// <summary>Moves keyboard focus to the element (<see cref="RenderEffects.Focus"/>).</summary>
+    Focus,
+    /// <summary>Scrolls the element into view (<see cref="RenderEffects.ScrollIntoView"/>).</summary>
+    ScrollIntoView,
+    /// <summary>Scrolls the element to the end of its content (<see cref="RenderEffects.ScrollToEnd"/>).</summary>
+    ScrollToEnd,
+}
 
 /// <summary>A browser operation on the element whose <c>id</c> is <paramref name="ElementId"/>, applied after a handler's render.</summary>
 public readonly record struct RenderEffect(RenderEffectKind Kind, string ElementId);

@@ -85,7 +85,9 @@ public sealed partial class HelixTestSession
 
     /// <summary>Types a value into a bound field, as the page would send it: committed, whatever the binding's update mode.</summary>
     public void Bind(string name, string value) => Send("bind", name, JsonSerializer.Serialize(value, HelixTestJson.Default.String), null);
+    /// <summary>Checks or unchecks a bound checkbox, as the page would send it.</summary>
     public void Bind(string name, bool value) => Send("bind", name, value ? "true" : "false", null);
+    /// <summary>Sets a bound number field or slider, as the page would send it.</summary>
     public void Bind(string name, double value) => Send("bind", name, value.ToString("R", System.Globalization.CultureInfo.InvariantCulture), null);
     /// <summary>Selects options of a bound <c>&lt;select multiple&gt;</c>.</summary>
     public void Bind(string name, string[] values) =>
@@ -280,7 +282,18 @@ public sealed partial class HelixTestSession
 /// <summary>A print request recorded by <see cref="HelixTestSession.Prints"/>. <see cref="Path"/> is the full path of a PDF.</summary>
 public sealed record PrintRequest(PrintKind Kind, string? Path, PrintOptions? Options);
 
-public enum PrintKind { Dialog, SystemDialog, Printer, Pdf }
+/// <summary>Which print method a <see cref="PrintRequest"/> records.</summary>
+public enum PrintKind
+{
+    /// <summary><see cref="DesktopWindow.ShowPrintDialogAsync"/>: the print dialog with a preview.</summary>
+    Dialog,
+    /// <summary><see cref="DesktopWindow.ShowPrintDialogAsync"/> with <c>system: true</c>: the system's print dialog.</summary>
+    SystemDialog,
+    /// <summary><see cref="DesktopWindow.PrintAsync"/>: printing without a dialog.</summary>
+    Printer,
+    /// <summary><see cref="DesktopWindow.PrintToPdfAsync"/>: saving a PDF file.</summary>
+    Pdf,
+}
 
 /// <summary>A drag recorded by <see cref="HelixTestSession.Drags"/>: the files' full paths and the effects the window allowed.</summary>
 public sealed record DragRequest(IReadOnlyList<string> Paths, DragEffect Allowed);
@@ -289,7 +302,18 @@ public sealed record DragRequest(IReadOnlyList<string> Paths, DragEffect Allowed
 /// are set for <see cref="FindKind.Find"/> only.</summary>
 public sealed record FindRequest(FindKind Kind, string? Text, FindOptions? Options);
 
-public enum FindKind { Find, Next, Previous, Stop }
+/// <summary>Which find in page method a <see cref="FindRequest"/> records.</summary>
+public enum FindKind
+{
+    /// <summary><see cref="DesktopWindow.FindAsync"/>: a new search.</summary>
+    Find,
+    /// <summary><see cref="DesktopWindow.FindNext"/>: the next match.</summary>
+    Next,
+    /// <summary><see cref="DesktopWindow.FindPrevious"/>: the previous match.</summary>
+    Previous,
+    /// <summary><see cref="DesktopWindow.StopFind"/>: the search ended.</summary>
+    Stop,
+}
 
 [System.Text.Json.Serialization.JsonSerializable(typeof(string))]
 internal sealed partial class HelixTestJson : System.Text.Json.Serialization.JsonSerializerContext;

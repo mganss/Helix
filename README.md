@@ -5,6 +5,10 @@
   </picture>
 </h1>
 
+[![NuGet version](https://badge.fury.io/nu/Helix.UI.svg)](https://badge.fury.io/nu/Helix.UI)
+[![Build status](https://github.com/mganss/Helix/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/mganss/Helix/actions/workflows/build.yml)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=mganss_Helix&metric=coverage)](https://sonarcloud.io/dashboard?id=mganss_Helix)
+[![Sonarcloud Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=mganss_Helix&metric=alert_status)](https://sonarcloud.io/dashboard?id=mganss_Helix)
 [![net10.0](https://img.shields.io/badge/net-10.0-brightgreen.svg)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-blue.svg)](docs/usage.md#requirements)
 [![Linux x64](https://img.shields.io/badge/Linux-x64-blue.svg)](docs/usage.md#linux)
@@ -64,26 +68,15 @@ Helix is designed to be easy for coding agents as well as people: the API is sma
 
 ## Quick start
 
-The library's package is `Helix.UI`. It is not on nuget.org yet, so build the packages from a clone and install the templates:
+The library's package is [`Helix.UI`](https://www.nuget.org/packages/Helix.UI). Install the templates from [`Helix.UI.Templates`](https://www.nuget.org/packages/Helix.UI.Templates), then create an app and run it:
 
 ```powershell
-git clone https://github.com/mganss/Helix.git
-cd Helix
-dotnet pack src/Helix -c Release -o artifacts/packages
-dotnet pack tools/Helix.Probe -c Release -o artifacts/packages
-dotnet pack templates/Helix.Templates.csproj -c Release -o artifacts/packages
-dotnet new install ./artifacts/packages/Helix.Templates.0.4.0.nupkg
-```
-
-Then create an app next to the clone and run it:
-
-```powershell
-cd ..
+dotnet new install Helix.UI.Templates
 dotnet new helix -n MyApp
-dotnet new nugetconfig -o MyApp
-dotnet nuget add source ../Helix/artifacts/packages --name helix --configfile MyApp/nuget.config
 dotnet run --project MyApp
 ```
+
+[Create an app](docs/usage.md#create-an-app) also shows how to try a build of your own clone.
 
 A view is a Razor file, and the window connects its names to C#:
 

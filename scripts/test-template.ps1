@@ -1,6 +1,11 @@
+# Packs the library, helix-probe and the templates, creates an app from each template against those packages and publishes it.
+# The interactive app is then driven with helix-probe and hot reloaded; -PackageOnly stops after the publish (for CI without a desktop).
+param([switch]$PackageOnly)
+
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
-$version = @(([xml](Get-Content (Join-Path $repo 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
+# The version CI builds with (CI_BUILD_VERSION), else the local one from Directory.Build.props.
+$version = if ($env:CI_BUILD_VERSION) { $env:CI_BUILD_VERSION } else { ([xml](Get-Content (Join-Path $repo 'Directory.Build.props') -Raw)).SelectSingleNode('//CI_Build_Version').InnerText }
 Push-Location $repo
 try {
     $runId = [Guid]::NewGuid().ToString('N')
@@ -14,9 +19,9 @@ try {
     & dotnet pack tools/Helix.Probe/Helix.Probe.csproj -c Release -o artifacts/packages --nologo
     if ($LASTEXITCODE) { throw 'Probe packaging failed.' }
     & "$PSScriptRoot/sync-template.ps1"
-    & dotnet pack templates/Helix.Templates.csproj -c Release -o artifacts/packages --nologo
+    & dotnet pack templates/Helix.UI.Templates.csproj -c Release -o artifacts/packages --nologo
     if ($LASTEXITCODE) { throw 'Template packaging failed.' }
-    & dotnet new install "./artifacts/packages/Helix.Templates.$version.nupkg" --force
+    & dotnet new install "./artifacts/packages/Helix.UI.Templates.$version.nupkg" --force
     if ($LASTEXITCODE) { throw 'Template installation failed.' }
     $feed = [Security.SecurityElement]::Escape((Join-Path $repo 'artifacts/packages'))
     $cache = [Security.SecurityElement]::Escape((Join-Path $env:USERPROFILE '.nuget/packages'))
@@ -32,7 +37,7 @@ try {
         if ($LASTEXITCODE) { throw 'Template restore failed.' }
         & dotnet publish "$destination/$name.csproj" -c Release -r win-x64 --no-restore -o "artifacts/template-publish/$name" --nologo
         if ($LASTEXITCODE) { throw 'Template publish failed.' }
-        if ($template -eq 'helix') {
+        if ($template -eq 'helix' -and !$PackageOnly) {
             # An agent in a new app: restore helix-probe from the app's tool manifest and drive the published app with it.
             Push-Location $destination
             try {

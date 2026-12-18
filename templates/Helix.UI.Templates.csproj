@@ -2,16 +2,17 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <PackageType>Template</PackageType>
-    <PackageId>Helix.Templates</PackageId>
+    <PackageId>Helix.UI.Templates</PackageId>
     <Title>Helix desktop templates</Title>
-    <Description>WebView2 and Native AOT desktop applications with standard Razor views.</Description>
+    <Description>dotnet new templates for Helix.UI desktop apps: Razor views in the system web view on Windows, Linux and macOS, published with Native AOT.</Description>
+    <PackageTags>$(PackageTags);dotnet-new;templates</PackageTags>
     <IncludeContentInPack>true</IncludeContentInPack>
     <IncludeBuildOutput>false</IncludeBuildOutput>
+    <!-- Templates have no assemblies, so there are no symbols to pack. -->
+    <IncludeSymbols>false</IncludeSymbols>
     <ContentTargetFolders>content</ContentTargetFolders>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <NoWarn>$(NoWarn);NU5128</NoWarn>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup><Content Include="helix/**/*;helix-minimal/**/*" Exclude="**/bin/**;**/obj/**" /></ItemGroup>
-  <ItemGroup><None Include="../README.md" Pack="true" PackagePath="/" /></ItemGroup>
 </Project>

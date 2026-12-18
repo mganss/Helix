@@ -43,6 +43,10 @@ public sealed record NotificationProgress(double? Value, string Status)
     public string? ValueText { get; init; }
 }
 
+/// <summary>The argument of <see cref="DesktopWindow.NotificationActivated"/>: which notification or button was clicked.</summary>
+/// <param name="arguments">The notification's arguments.</param>
+/// <param name="buttonId">The clicked button's id, or null.</param>
+/// <param name="input">What the user typed, by text box id.</param>
 public sealed class NotificationActivatedEventArgs(string arguments, string? buttonId, IReadOnlyDictionary<string, string> input)
 {
     /// <summary>The notification's <see cref="Notification.Arguments"/>, or "" when it had none.</summary>
@@ -53,6 +57,7 @@ public sealed class NotificationActivatedEventArgs(string arguments, string? but
     public IReadOnlyDictionary<string, string> Input { get; } = input;
 }
 
+/// <summary>App-wide notification registration, apart from any window.</summary>
 public static class Notifications
 {
     /// <summary>Removes the app's notifications and what showing them registered with Windows: its name and icon, and the
