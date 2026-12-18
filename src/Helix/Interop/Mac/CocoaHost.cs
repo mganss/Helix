@@ -80,7 +80,7 @@ internal sealed unsafe partial class CocoaHost : WindowHost
         }
         finally { objc_autoreleasePoolPop(pool); }
     }
-    private static nint appDelegate, hostClass, viewClass;
+    private static nint appDelegate, viewClass;
     internal static nint AppDelegate => appDelegate;
 
     internal override nint Create(string title, int width, int height, WindowHost? owner)
@@ -141,7 +141,7 @@ internal sealed unsafe partial class CocoaHost : WindowHost
             Send(view, "setAutoresizingMask:", 2 | 16); // NSViewWidthSizable | NSViewHeightSizable
             Send(window, "setContentView:", view);
             ApplyBackground();
-            if (zoom != 1) Send(view, "setPageZoom:", zoom);
+            if (zoom is not 1.0) Send(view, "setPageZoom:", zoom);
             if (IconPath is { } icon) SetAppIcon(icon);
             TrackKeys();
             if (DebuggingPort is { } port && AutomationSupported) automation = MacAutomation.Start(port, this);
@@ -527,9 +527,9 @@ internal sealed unsafe partial class CocoaHost : WindowHost
     internal void ClientSize()
     {
         if (view == 0 || !loaded) return;
-        var bounds = Rect(view, "bounds");
+        var viewBounds = Rect(view, "bounds");
         var scale = Double(window, "backingScaleFactor");
-        Post($"{{\"kind\":\"client\",\"width\":{(int)Math.Round(bounds.Width * scale)},\"height\":{(int)Math.Round(bounds.Height * scale)}}}");
+        Post($"{{\"kind\":\"client\",\"width\":{(int)Math.Round(viewBounds.Width * scale)},\"height\":{(int)Math.Round(viewBounds.Height * scale)}}}");
     }
     internal void WindowState()
     {
@@ -596,9 +596,9 @@ internal sealed unsafe partial class CocoaHost : WindowHost
     /// <summary>A file below the asset folder; anything else, including paths that leave the folder, is a 404.</summary>
     private void ServeFile(nint task, string path)
     {
-        var root = Path.TrimEndingDirectorySeparator(assets) + Path.DirectorySeparatorChar;
-        var file = Path.GetFullPath(Path.Combine(root, path.Replace('\\', '/')));
-        if (path.Length == 0 || !file.StartsWith(root, StringComparison.Ordinal) || !File.Exists(file)) { Respond(task, ResourceResponse.NotFound); return; }
+        var assetRoot = Path.TrimEndingDirectorySeparator(assets) + Path.DirectorySeparatorChar;
+        var file = Path.GetFullPath(Path.Combine(assetRoot, path.Replace('\\', '/')));
+        if (path.Length == 0 || !file.StartsWith(assetRoot, StringComparison.Ordinal) || !File.Exists(file)) { Respond(task, ResourceResponse.NotFound); return; }
         byte[] bytes;
         try { bytes = File.ReadAllBytes(file); }
         catch (IOException) { Respond(task, ResourceResponse.NotFound); return; }

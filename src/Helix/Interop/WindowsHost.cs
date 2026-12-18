@@ -59,9 +59,9 @@ internal sealed unsafe partial class WindowsHost : WindowHost
         this.minimumWidth = minimumWidth; this.minimumHeight = minimumHeight;
         this.message = message; this.dispatch = dispatch; this.state = state;
     }
-    internal override nint Create(string title, int width, int height, WindowHost? ownerHost)
+    internal override nint Create(string title, int width, int height, WindowHost? owner)
     {
-        var owner = ownerHost is WindowsHost windows ? windows.window : 0;
+        var ownerWindow = owner is WindowsHost windows ? windows.window : 0;
         Com.Check(OleInitialize(0)); initializedCom = true; // An STA with OLE, which drag and drop needs.
         var previous = SetThreadDpiAwarenessContext(-4);
         if (dpiAwareHosts++ == 0) previousDpiContext = previous;
@@ -79,15 +79,15 @@ internal sealed unsafe partial class WindowsHost : WindowHost
             // frame swaps WS_POPUP for WS_CAPTION, and a fixed-size one also drops WS_THICKFRAME. A fixed-size window has no maximize
             // box. Owned windows stay above their owner and get no taskbar button of their own (no WS_EX_APPWINDOW).
             var style = SystemFrame ? Resizable ? 0x06CF0000u : 0x06CA0000u : Resizable ? 0x860F0000u : 0x860E0000u;
-            var extended = owner == 0 ? 0x40000u : 0u;
+            var extended = ownerWindow == 0 ? 0x40000u : 0u;
             // Width and height are the page's size, so a system frame is added around them.
             var bounds = new Rect { Right = MulDiv(width, (int)dpi, 96), Bottom = MulDiv(height, (int)dpi, 96) };
             if (SystemFrame) AdjustWindowRectExForDpi(ref bounds, style, 0, extended, dpi);
             window = CreateWindowEx(extended, className, title, style,
-                int.MinValue, int.MinValue, bounds.Right - bounds.Left, bounds.Bottom - bounds.Top, owner, 0, klass.Instance, Handle);
+                int.MinValue, int.MinValue, bounds.Right - bounds.Left, bounds.Bottom - bounds.Top, ownerWindow, 0, klass.Instance, Handle);
         }
         if (window == 0) throw new InvalidOperationException($"CreateWindowEx failed: {Marshal.GetLastPInvokeError()}");
-        if (owner == 0) { topLevel = true; openTopLevel++; }
+        if (ownerWindow == 0) { topLevel = true; openTopLevel++; }
         SetIcons();
         if (Backdrop != WindowBackdrop.None) ApplyBackdrop();
         if (!SystemFrame && Backdrop == WindowBackdrop.None) DwmExtendFrameIntoClientArea(window, new Margins { Left = 1, Right = 1, Top = 1, Bottom = 1 });
@@ -199,10 +199,10 @@ internal sealed unsafe partial class WindowsHost : WindowHost
     {
         var iid = new Guid("C37EA93A-E7AA-450D-B16F-9746CB0407F3");
         Com.Check(DCompositionCreateDevice(0, iid, out device));
-        fixed (nint* result = &target)
-            Com.Check(((delegate* unmanaged[Stdcall]<nint, nint, int, nint*, int>)Com.Method(device, 6))(device, window, 1, result));
-        fixed (nint* result = &visual)
-            Com.Check(((delegate* unmanaged[Stdcall]<nint, nint*, int>)Com.Method(device, 7))(device, result));
+        fixed (nint* slot = &target)
+            Com.Check(((delegate* unmanaged[Stdcall]<nint, nint, int, nint*, int>)Com.Method(device, 6))(device, window, 1, slot));
+        fixed (nint* slot = &visual)
+            Com.Check(((delegate* unmanaged[Stdcall]<nint, nint*, int>)Com.Method(device, 7))(device, slot));
         Com.Check(((delegate* unmanaged[Stdcall]<nint, nint, int>)Com.Method(target, 3))(target, visual));
         Com.Check(((delegate* unmanaged[Stdcall]<nint, nint, int>)Com.Method(composition, Abi.CompositionController.put_RootVisualTarget))(composition, visual));
         Com.Check(Com.Call(device, 3));
@@ -228,7 +228,7 @@ internal sealed unsafe partial class WindowsHost : WindowHost
         stage = "Controller interfaces";
         web = Com.GetPointer(controller, Abi.Controller.get_CoreWebView2);
         SetWebBackground();
-        if (zoom != 1) ApplyZoom();
+        if (zoom is not 1.0) ApplyZoom();
         stage = "WebView2 non-client settings";
         var settings = Com.GetPointer(web, Abi.WebView.get_Settings);
         try
@@ -250,9 +250,9 @@ internal sealed unsafe partial class WindowsHost : WindowHost
                 Subscribe(web11, Abi.WebView11.add_ContextMenuRequested, Abi.WebView11.remove_ContextMenuRequested, Abi.ContextMenuRequestedEventHandler.Iid, args =>
                 {
                     if (devTools) return;
-                    var target = Com.GetPointer(args, Abi.ContextMenuRequestedEventArgs.get_ContextMenuTarget);
-                    try { if (Com.GetInt(target, Abi.ContextMenuTarget.get_IsEditable) != 0) return; }
-                    finally { Com.Release(ref target); }
+                    var menuTarget = Com.GetPointer(args, Abi.ContextMenuRequestedEventArgs.get_ContextMenuTarget);
+                    try { if (Com.GetInt(menuTarget, Abi.ContextMenuTarget.get_IsEditable) != 0) return; }
+                    finally { Com.Release(ref menuTarget); }
                     Com.Check(Com.SetInt(args, Abi.ContextMenuRequestedEventArgs.put_Handled, 1));
                 });
             Com.Check(Com.SetInt(settings, Abi.Settings.put_IsStatusBarEnabled, 0));
@@ -340,21 +340,21 @@ internal sealed unsafe partial class WindowsHost : WindowHost
         Resize(); Com.Check(Com.SetInt(controller, Abi.Controller.put_IsVisible, 1));
     }
     private const string Origin = "https://app.helix.local/";
-    internal override void Respond(nint args, ResourceResponse response)
+    internal override nint DeferRequest(nint request)
     {
-        if (disposed || closed) return;
-        Respond(args, response.Content.ToArray(), response.StatusCode, response.ContentType, response.CacheControl);
+        Com.AddRef(request);
+        return Com.GetPointer(request, Abi.WebResourceRequestedEventArgs.GetDeferral);
     }
-    internal override nint DeferRequest(nint args)
-    {
-        Com.AddRef(args);
-        return Com.GetPointer(args, Abi.WebResourceRequestedEventArgs.GetDeferral);
-    }
-    internal override void CompleteRequest(nint args, nint deferral)
+    internal override void CompleteRequest(nint request, nint deferral)
     {
         Com.Call(deferral, Abi.Deferral.Complete);
         Com.Release(ref deferral);
-        Com.Release(ref args);
+        Com.Release(ref request);
+    }
+    internal override void Respond(nint request, ResourceResponse response)
+    {
+        if (disposed || closed) return;
+        Respond(request, response.Content.ToArray(), response.StatusCode, response.ContentType, response.CacheControl);
     }
     private void Respond(nint args, byte[] bytes, int status, string contentType, string cacheControl)
     {
@@ -366,9 +366,9 @@ internal sealed unsafe partial class WindowsHost : WindowHost
     /// <summary>A file below the asset folder, streamed from disk; anything else, including paths that leave the folder, is a 404.</summary>
     private void ServeFile(nint args, string path)
     {
-        var root = Path.TrimEndingDirectorySeparator(assets) + Path.DirectorySeparatorChar;
-        var file = Path.GetFullPath(Path.Combine(root, path.Replace('/', Path.DirectorySeparatorChar)));
-        if (path.Length == 0 || !file.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(file)
+        var assetRoot = Path.TrimEndingDirectorySeparator(assets) + Path.DirectorySeparatorChar;
+        var file = Path.GetFullPath(Path.Combine(assetRoot, path.Replace('/', Path.DirectorySeparatorChar)));
+        if (path.Length == 0 || !file.StartsWith(assetRoot, StringComparison.OrdinalIgnoreCase) || !File.Exists(file)
             || SHCreateStreamOnFileEx(file, 0x40, 0x80, 0, 0, out var stream) < 0) // STGM_READ | STGM_SHARE_DENY_NONE
         {
             Respond(args, ResourceResponse.NotFound.Content.ToArray(), 404, ResourceResponse.NotFound.ContentType, "no-cache");
@@ -489,7 +489,7 @@ internal sealed unsafe partial class WindowsHost : WindowHost
         else if (command == 4) { GetWindowRect(window, out var r); Menu(new Point(r.Left, r.Top)); }
         else PostMessage(window, 0x112, command switch { 1 => SysMinimize, 2 => IsZoomed(window) != 0 ? SysRestore : SysMaximize, 3 => SysClose, _ => 0 }, 0);
     }
-    private void OnError(Exception exception) => Fail(exception is ComFailure failure ? failure.Result : exception.HResult);
+    private void OnError(Exception exception) => Fail(exception is ComCallException failure ? failure.Result : exception.HResult);
     private void Fail(int hr)
     {
         if (hr >= 0 || closed || disposed) return;

@@ -116,7 +116,7 @@ internal static unsafe class ToastNative
             notifier = Notifier(modelId);
             Check(Com.SetPointer(notifier, Abi.ToastNotifier.Show, toast));
         }
-        catch (ComFailure e) { throw Failed("show the notification", e); }
+        catch (ComCallException e) { throw Failed("show the notification", e); }
         finally
         {
             Com.Release(ref notifier); Com.Release(ref data); Com.Release(ref toast4); Com.Release(ref reference); Com.Release(ref value); Com.Release(ref values);
@@ -140,7 +140,7 @@ internal static unsafe class ToastNative
             Check(((delegate* unmanaged[Stdcall]<nint, nint, nint, nint, int*, int>)Com.Method(notifier2, Abi.ToastNotifier2.UpdateWithTagAndGroup))(notifier2, data, text.Handle, group.Handle, &result));
             return result == 0; // NotificationUpdateResult: Succeeded, Failed, NotificationNotFound
         }
-        catch (ComFailure e) { throw Failed("update the notification", e); }
+        catch (ComCallException e) { throw Failed("update the notification", e); }
         finally { Com.Release(ref notifier2); Com.Release(ref notifier); Com.Release(ref data); }
     }
 
@@ -196,7 +196,7 @@ internal static unsafe class ToastNative
             history = Com.GetPointer(statics, Abi.ToastNotificationManagerStatics2.get_History);
             use(history);
         }
-        catch (ComFailure e) { throw Failed(what, e); }
+        catch (ComCallException e) { throw Failed(what, e); }
         finally { Com.Release(ref history); Com.Release(ref statics); }
     }
 
@@ -247,7 +247,7 @@ internal static unsafe class ToastNative
         try { return Com.Query(instance, iid); } finally { Com.Release(ref instance); }
     }
     private static void Check(int result) => Com.Check(result);
-    private static InvalidOperationException Failed(string what, ComFailure e) =>
+    private static InvalidOperationException Failed(string what, ComCallException e) =>
         new($"Windows could not {what} (HRESULT 0x{e.Result:X8}).", e);
 
     private readonly ref struct HString

@@ -46,12 +46,13 @@ public sealed class RenderEffects
     // Locked: a handler may queue from another thread while it runs.
     internal sealed class Scope(DesktopWindow window, Scope? previous)
     {
+        private readonly Lock gate = new();
         private List<string>? effects = [];
         internal DesktopWindow Window => window;
         internal Scope? Previous => previous;
-        internal bool TryAdd(string kind, string elementId) { lock (this) { if (effects is null) return false; effects.Add(kind); effects.Add(elementId); return true; } }
+        internal bool TryAdd(string kind, string elementId) { lock (gate) { if (effects is null) return false; effects.Add(kind); effects.Add(elementId); return true; } }
         // Ends the scope, so later calls throw. Returns what was queued; empty when already closed.
-        internal List<string> Close() { lock (this) { var queued = effects ?? []; effects = null; return queued; } }
+        internal List<string> Close() { lock (gate) { var queued = effects ?? []; effects = null; return queued; } }
     }
 }
 

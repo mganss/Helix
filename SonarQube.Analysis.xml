@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SonarCloud settings for .github/workflows/build.yml (dotnet sonarscanner begin /s:). Each ignored rule says why: they
+     contradict a deliberate choice in Helix rather than point at a defect. Fix what the remaining rules report instead. -->
+<SonarQubeAnalysisProperties xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.sonarsource.com/msbuild/integration/2015/1">
+  <Property Name="sonar.exclusions">artifacts/**,docs/**,tests/**,**/*.g.cs</Property>
+  <Property Name="sonar.coverage.exclusions">samples/**,tests/**,tools/**,templates/**,scripts/**,**/Program.cs</Property>
+  <Property Name="sonar.issue.ignore.multicriteria">unsafe,ternary,jsternary,complexity,jscomplexity,literals,oneline,jsoneline,linq,assignment,jsassignment,counter,parameters,uris,emptycatch,ignoredexception,emptymethod,staticfield,shadowstruct,nativewrapper,nativeoom,cancel,hooks,dataset,copies,psnot,dropeffect,comfailure,probeconsole,hotreload,events,lambdaparam,mutex,vtable,vtable2,samplerandom,samplecounter,minimalcsp,samplejsvoid,sampleregex,messagehandler,lifetime,refstruct,hostdispose,windowdrag,ariaroles,insertbefore</Property>
+
+  <!-- The hosts call native APIs through unsafe code by design. -->
+  <Property Name="sonar.issue.ignore.multicriteria.unsafe.ruleKey">csharpsquid:S6640</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.unsafe.resourceKey">**/*</Property>
+  <!-- Chained conditionals (a ? b : c ? d : e) are the house style for mappings. -->
+  <Property Name="sonar.issue.ignore.multicriteria.ternary.ruleKey">csharpsquid:S3358</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.ternary.resourceKey">**/*</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.jsternary.ruleKey">javascript:S3358</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.jsternary.resourceKey">**/*</Property>
+  <!-- Message dispatch, the DOM reconciler and native event handling are long switches by nature. -->
+  <Property Name="sonar.issue.ignore.multicriteria.complexity.ruleKey">csharpsquid:S3776</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.complexity.resourceKey">**/*</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.jscomplexity.ruleKey">javascript:S3776</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.jscomplexity.resourceKey">**/*</Property>
+  <!-- Message names, JSON keys and selectors read better where they are used. -->
+  <Property Name="sonar.issue.ignore.multicriteria.literals.ruleKey">csharpsquid:S1192</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.literals.resourceKey">**/*</Property>
+  <!-- Reported for one-line blocks such as { if (a) b(); c(); }, where the braces already make the scope clear. -->
+  <Property Name="sonar.issue.ignore.multicriteria.oneline.ruleKey">csharpsquid:S2681</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.oneline.resourceKey">**/*</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.jsoneline.ruleKey">javascript:S2681</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.jsoneline.resourceKey">**/*</Property>
+  <!-- LINQ is avoided on purpose: it adds to every Native AOT executable. -->
+  <Property Name="sonar.issue.ignore.multicriteria.linq.ruleKey">csharpsquid:S3267</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.linq.resourceKey">**/*</Property>
+  <!-- Lazy initialization (x ??= ..., return field = value) is the idiom. -->
+  <Property Name="sonar.issue.ignore.multicriteria.assignment.ruleKey">csharpsquid:S1121</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.assignment.resourceKey">**/*</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.jsassignment.ruleKey">javascript:S1121</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.jsassignment.resourceKey">**/*</Property>
+  <!-- Parsers advance their index past what they consumed (escapes, surrogate pairs, argument values). -->
+  <Property Name="sonar.issue.ignore.multicriteria.counter.ruleKey">csharpsquid:S127</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.counter.resourceKey">**/*</Property>
+  <!-- The host constructors and native signatures take what the window options and the native APIs need. -->
+  <Property Name="sonar.issue.ignore.multicriteria.parameters.ruleKey">csharpsquid:S107</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.parameters.resourceKey">**/*</Property>
+  <!-- The page's origin is a fixed, local-only address. -->
+  <Property Name="sonar.issue.ignore.multicriteria.uris.ruleKey">csharpsquid:S1075</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.uris.resourceKey">**/*</Property>
+  <!-- Callbacks from native code must not throw, and best-effort calls (cleanup, optional features) may fail silently. -->
+  <Property Name="sonar.issue.ignore.multicriteria.emptycatch.ruleKey">csharpsquid:S108</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.emptycatch.resourceKey">**/*</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.ignoredexception.ruleKey">csharpsquid:S2486</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.ignoredexception.resourceKey">**/*</Property>
+  <!-- Native APIs need a callback even when there is nothing to do. -->
+  <Property Name="sonar.issue.ignore.multicriteria.emptymethod.ruleKey">csharpsquid:S1186</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.emptymethod.resourceKey">src/Helix/Interop/**/*</Property>
+  <!-- Process-wide native state (the app's menu bar, registered classes, activation) lives in static fields. -->
+  <Property Name="sonar.issue.ignore.multicriteria.staticfield.ruleKey">csharpsquid:S2696</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.staticfield.resourceKey">src/Helix/Interop/**/*</Property>
+  <!-- Interop structs use the native field names. -->
+  <Property Name="sonar.issue.ignore.multicriteria.shadowstruct.ruleKey">csharpsquid:S3218</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.shadowstruct.resourceKey">src/Helix/Interop/**/*</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.nativewrapper.ruleKey">csharpsquid:S4200</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.nativewrapper.resourceKey">src/Helix/Interop/**/*</Property>
+  <!-- A failed native allocation throws what Marshal.AllocHGlobal throws. -->
+  <Property Name="sonar.issue.ignore.multicriteria.nativeoom.ruleKey">csharpsquid:S112</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.nativeoom.resourceKey">src/Helix/Interop/**/*</Property>
+  <!-- Cancellation happens on the UI thread, where the handlers it triggers must run before the next message. -->
+  <Property Name="sonar.issue.ignore.multicriteria.cancel.ruleKey">csharpsquid:S6966</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.cancel.resourceKey">**/*</Property>
+  <!-- Internal hooks the tests set. -->
+  <Property Name="sonar.issue.ignore.multicriteria.hooks.ruleKey">csharpsquid:S2223</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.hooks.resourceKey">src/Helix/**/*</Property>
+  <!-- The bridge reads data-* attributes like every other attribute: null when absent, and on any element. -->
+  <Property Name="sonar.issue.ignore.multicriteria.dataset.ruleKey">javascript:S7761</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.dataset.resourceKey">src/Helix/Bridge.js</Property>
+  <!-- The reconciler removes attributes and moves children while it loops, so it loops over copies. -->
+  <Property Name="sonar.issue.ignore.multicriteria.copies.ruleKey">javascript:S7747</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.copies.resourceKey">src/Helix/Bridge.js</Property>
+  <!-- The scripts use ! throughout. -->
+  <Property Name="sonar.issue.ignore.multicriteria.psnot.ruleKey">powershelldre:S8622</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.psnot.resourceKey">**/*</Property>
+  <!-- Public API: DragEffect names the operations a drop allows, as the platforms' drag-and-drop APIs do. -->
+  <Property Name="sonar.issue.ignore.multicriteria.dropeffect.ruleKey">csharpsquid:S2342</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.dropeffect.resourceKey">src/Helix/Desktop.cs</Property>
+  <!-- An internal exception for failed COM calls, which never leaves the library. -->
+  <Property Name="sonar.issue.ignore.multicriteria.comfailure.ruleKey">csharpsquid:S3871</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.comfailure.resourceKey">src/Helix/Interop/Com.cs</Property>
+  <!-- Public API of helix-probe: a snapshot of the console lines so far. -->
+  <Property Name="sonar.issue.ignore.multicriteria.probeconsole.ruleKey">csharpsquid:S2365</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.probeconsole.resourceKey">tools/Helix.Probe/HelixProbe.cs</Property>
+  <!-- Hot reload (Debug builds only) clears the compiler's caches through reflection. -->
+  <Property Name="sonar.issue.ignore.multicriteria.hotreload.ruleKey">csharpsquid:S3011</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.hotreload.resourceKey">src/Helix/HotReload.cs</Property>
+  <!-- The window's events are raised through a copy (if (Event is { } handler) handler(...)), which the rule does not see. -->
+  <Property Name="sonar.issue.ignore.multicriteria.events.ruleKey">csharpsquid:S3264</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.events.resourceKey">src/Helix/DesktopWindow*.cs</Property>
+  <!-- The argument checks run inside a lambda; the parameter they name is the enclosing method's. -->
+  <Property Name="sonar.issue.ignore.multicriteria.lambdaparam.ruleKey">csharpsquid:S3928</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.lambdaparam.resourceKey">src/Helix/Interop/**/*Clipboard.cs</Property>
+  <!-- Fields that native code reads (a COM object's vtable pointer) or that keep an object alive (the single-instance mutex). -->
+  <Property Name="sonar.issue.ignore.multicriteria.mutex.ruleKey">csharpsquid:S4487</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.mutex.resourceKey">src/Helix/Desktop.cs</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.vtable.ruleKey">csharpsquid:S4487</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.vtable.resourceKey">src/Helix/Interop/DropTarget.cs</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.vtable2.ruleKey">csharpsquid:S4487</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.vtable2.resourceKey">src/Helix/Interop/ShellIntegration.cs</Property>
+  <!-- Samples: made-up chart data, and a counter that Interlocked updates. -->
+  <Property Name="sonar.issue.ignore.multicriteria.samplerandom.ruleKey">csharpsquid:S2245</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.samplerandom.resourceKey">samples/**/*</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.samplecounter.ruleKey">csharpsquid:S1104</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.samplecounter.resourceKey">samples/**/*</Property>
+  <!-- The minimal template is one document with its styles inline, served only to its own window. -->
+  <Property Name="sonar.issue.ignore.multicriteria.minimalcsp.ruleKey">Web:S7039</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.minimalcsp.resourceKey">**/Main.cshtml</Property>
+  <!-- Samples: reading offsetWidth restarts a CSS animation, and the editor's highlighter is one regular expression. -->
+  <Property Name="sonar.issue.ignore.multicriteria.samplejsvoid.ruleKey">javascript:S3735</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.samplejsvoid.resourceKey">samples/**/*</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.sampleregex.ruleKey">javascript:S5843</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.sampleregex.resourceKey">samples/**/*</Property>
+  <!-- The page's message handler: like an event handler it returns nothing, and it reports its own errors. -->
+  <Property Name="sonar.issue.ignore.multicriteria.messagehandler.ruleKey">csharpsquid:S3168</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.messagehandler.resourceKey">src/Helix/DesktopWindow.cs</Property>
+  <!-- The window's lifetime token (DesktopWindow.Closed) stays readable after the window closes, so its source is never disposed. -->
+  <Property Name="sonar.issue.ignore.multicriteria.lifetime.ruleKey">csharpsquid:S2930</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.lifetime.resourceKey">src/Helix/DesktopWindow.cs</Property>
+  <!-- HString is a ref struct: using calls its Dispose by pattern. -->
+  <Property Name="sonar.issue.ignore.multicriteria.refstruct.ruleKey">csharpsquid:S1144</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.refstruct.resourceKey">src/Helix/Interop/Toast.cs</Property>
+  <!-- The hosts have no finalizer: they release native resources on their UI thread when the window closes. -->
+  <Property Name="sonar.issue.ignore.multicriteria.hostdispose.ruleKey">csharpsquid:S3881</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.hostdispose.resourceKey">src/Helix/Interop/WindowHost.cs</Property>
+  <!-- window-drag is the forward-compatible form of app-region (docs/usage.md), which the CSS rules do not know yet. -->
+  <Property Name="sonar.issue.ignore.multicriteria.windowdrag.ruleKey">css:S9424</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.windowdrag.resourceKey">**/*.css</Property>
+  <!-- Samples draw their own gauge, status bar and command palette, with the ARIA roles of the native elements. -->
+  <Property Name="sonar.issue.ignore.multicriteria.ariaroles.ruleKey">Web:S6819</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.ariaroles.resourceKey">samples/**/*</Property>
+  <!-- The reconciler's cursor is null at the end of the children, where insertBefore appends and before() cannot be called. -->
+  <Property Name="sonar.issue.ignore.multicriteria.insertbefore.ruleKey">javascript:S7768</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.insertbefore.resourceKey">src/Helix/Bridge.js</Property>
+</SonarQubeAnalysisProperties>

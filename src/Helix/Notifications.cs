@@ -77,8 +77,8 @@ internal static class ToastXml
     internal static string Build(Notification notification)
     {
         ArgumentNullException.ThrowIfNull(notification);
-        ArgumentNullException.ThrowIfNull(notification.Title, nameof(notification.Title));
-        ArgumentNullException.ThrowIfNull(notification.Text, nameof(notification.Text));
+        ArgumentNullException.ThrowIfNull(notification.Title);
+        ArgumentNullException.ThrowIfNull(notification.Text);
         if (notification.Tag is { Length: 0 or > 64 }) throw new ArgumentException("A notification tag has 1 to 64 characters.", nameof(notification));
         if (notification.Buttons.Count > 5) throw new ArgumentException("A notification has at most five buttons.", nameof(notification));
         if (notification.Buttons.Any(b => string.IsNullOrEmpty(b.Id) || b.Text is null)) throw new ArgumentException("Notification buttons need an id and text.", nameof(notification));
@@ -135,15 +135,18 @@ internal static class ToastXml
         return xml.Append("</toast>").ToString();
     }
 
-    // The values bound by Build's progress element.
-    internal static IEnumerable<(string Key, string Value)> ProgressValues(NotificationProgress progress)
+    // The values bound by Build's progress element. An array, so the checks run when it is called.
+    internal static (string Key, string Value)[] ProgressValues(NotificationProgress progress)
     {
         if (progress.Value is < 0 or > 1 || progress.Value is double.NaN) throw new ArgumentOutOfRangeException(nameof(progress), "A notification progress value runs from 0 to 1.");
-        ArgumentNullException.ThrowIfNull(progress.Status, nameof(progress.Status));
-        yield return ("progressValue", progress.Value is { } value ? value.ToString("0.####", CultureInfo.InvariantCulture) : "indeterminate");
-        yield return ("progressStatus", progress.Status);
-        yield return ("progressTitle", progress.Title ?? "");
-        yield return ("progressValueString", progress.ValueText ?? "");
+        ArgumentNullException.ThrowIfNull(progress.Status);
+        return
+        [
+            ("progressValue", progress.Value is { } value ? value.ToString("0.####", CultureInfo.InvariantCulture) : "indeterminate"),
+            ("progressStatus", progress.Status),
+            ("progressTitle", progress.Title ?? ""),
+            ("progressValueString", progress.ValueText ?? ""),
+        ];
     }
 
     internal static string EncodeArguments(string? arguments, string? buttonId) =>

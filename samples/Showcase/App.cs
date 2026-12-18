@@ -278,5 +278,5 @@ public static partial class App
             }
         }
         catch (OperationCanceledException) { }
-    });
+    }, window.Closed);
 }

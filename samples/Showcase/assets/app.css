@@ -43,7 +43,7 @@
     }
 }
 
-* { box-sizing: border-box; }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 html, body { margin: 0; }
 html { overflow: hidden; }   /* only the panels scroll */
 body {
@@ -58,7 +58,6 @@ body {
 [data-window-active="false"] body { border-color: var(--border); }
 body.system-frame { border: 0; }
 ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
-* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 code, pre, kbd { font-family: var(--mono); font-size: 12px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Icons: SVG line drawings used as masks, so they take the text colour and need no icon font (Segoe Fluent Icons is
@@ -275,7 +274,7 @@ button.busy { opacity: .7; cursor: progress; }
 .preview img { width: 80px; height: 80px; transition: width .2s, height .2s; filter: drop-shadow(0 6px 14px rgb(0 0 0 / .15)); }
 .preview.size-s img { width: 56px; height: 56px; }
 .preview.size-l img { width: 112px; height: 112px; }
-.preview strong { font-size: 17px; word-break: break-word; }
+.preview strong { font-size: 17px; overflow-wrap: anywhere; }
 .badge { padding: 2px 9px; border-radius: 999px; background: var(--accent); color: white; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
 .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; min-height: 22px; }
 .chip { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border-strong); font-size: 12px; color: var(--muted); }
@@ -424,6 +423,7 @@ details p { margin-top: 8px !important; }
 .info-platform.missing { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--text); }
 .info.flash .info-title, .info.flash .info-text, .info.flash .info-api { animation: rise .25s ease-out; }
 @keyframes rise { from { opacity: .2; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .info.flash .info-title, .info.flash .info-text, .info.flash .info-api, .log li:first-child { animation: none; } }
 
 [data-region="log"] { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .log-head { display: flex; align-items: center; gap: 8px; padding: 14px 20px 8px; }

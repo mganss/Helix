@@ -21,16 +21,16 @@ internal sealed unsafe partial class WindowsHost
             Set(pointer, Abi.PointerInfo.put_PointerId, id);
             Set(pointer, Abi.PointerInfo.put_FrameId, info.Frame);
             Set(pointer, Abi.PointerInfo.put_PointerFlags, info.Flags);
-            GetPointerDeviceRects(info.Device, out var device, out var display);
-            SetRect(pointer, Abi.PointerInfo.put_PointerDeviceRect, device);
+            GetPointerDeviceRects(info.Device, out var deviceRect, out var display);
+            SetRect(pointer, Abi.PointerInfo.put_PointerDeviceRect, deviceRect);
             SetRect(pointer, Abi.PointerInfo.put_DisplayRect, display);
             // Locations are in client coordinates; HIMETRIC values scale with the device-to-display ratio.
             var pixel = Client(info.Pixel);
             var raw = Client(info.PixelRaw);
             SetPoint(pointer, Abi.PointerInfo.put_PixelLocation, pixel);
             SetPoint(pointer, Abi.PointerInfo.put_PixelLocationRaw, raw);
-            SetPoint(pointer, Abi.PointerInfo.put_HimetricLocation, Himetric(pixel, device, display));
-            SetPoint(pointer, Abi.PointerInfo.put_HimetricLocationRaw, Himetric(raw, device, display));
+            SetPoint(pointer, Abi.PointerInfo.put_HimetricLocation, Himetric(pixel, deviceRect, display));
+            SetPoint(pointer, Abi.PointerInfo.put_HimetricLocationRaw, Himetric(raw, deviceRect, display));
             Set(pointer, Abi.PointerInfo.put_Time, info.Time);
             Set(pointer, Abi.PointerInfo.put_HistoryCount, info.History);
             Set(pointer, Abi.PointerInfo.put_InputData, (uint)info.Data);

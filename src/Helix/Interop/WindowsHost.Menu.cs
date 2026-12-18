@@ -168,7 +168,7 @@ internal sealed unsafe partial class WindowsHost
                 return 1;
             case 0x85 or 0x86: // WM_NCPAINT, WM_NCACTIVATE
             {
-                var result = DefWindowProc(window, id, wp, lp);
+                var painted = DefWindowProc(window, id, wp, lp);
                 GetClientRect(window, out var client);
                 var origin = new Point(0, 0);
                 ClientToScreen(window, ref origin);
@@ -177,7 +177,7 @@ internal sealed unsafe partial class WindowsHost
                 var dc = GetWindowDC(window);
                 Fill(dc, new Rect { Left = left, Top = top - 1, Right = left + client.Right, Bottom = top }, BarColor);
                 ReleaseDC(window, dc);
-                return result;
+                return painted;
             }
         }
         return null;
@@ -190,19 +190,19 @@ internal sealed unsafe partial class WindowsHost
         var buffer = stackalloc char[256];
         var info = new MenuItemInfo { Size = (uint)sizeof(MenuItemInfo), Mask = 0x40, TypeData = buffer, Cch = 255 }; // MIIM_STRING
         if (GetMenuItemInfo(item->Menu.Menu, (uint)item->Position, 1, ref info) == 0) info.Cch = 0;
-        var state = item->ItemState; // ODS_SELECTED 1, ODS_GRAYED 2, ODS_DISABLED 4, ODS_HOTLIGHT 0x40, ODS_NOACCEL 0x100
-        barItemState = state;
+        var itemState = item->ItemState; // ODS_SELECTED 1, ODS_GRAYED 2, ODS_DISABLED 4, ODS_HOTLIGHT 0x40, ODS_NOACCEL 0x100
+        barItemState = itemState;
         var dc = item->ItemDc;
-        Fill(dc, item->ItemRect, (state & 1) != 0 ? PressedColor : (state & 0x40) != 0 ? HotColor : BarColor);
+        Fill(dc, item->ItemRect, (itemState & 1) != 0 ? PressedColor : (itemState & 0x40) != 0 ? HotColor : BarColor);
         // The menu font for this window's DPI: lfMenuFont of NONCLIENTMETRICSW, 224 bytes in.
         var metrics = stackalloc byte[504];
         *(uint*)metrics = 504;
         var font = SystemParametersInfoForDpi(0x29, 504, metrics, 0, GetDpiForWindow(window)) != 0 ? CreateFontIndirect(metrics + 224) : 0;
         var previous = font != 0 ? SelectObject(dc, font) : 0;
         SetBkMode(dc, 1); // TRANSPARENT
-        SetTextColor(dc, (state & 6) != 0 ? DisabledColor : TextColor);
+        SetTextColor(dc, (itemState & 6) != 0 ? DisabledColor : TextColor);
         var rect = item->ItemRect;
-        DrawText(dc, new string(buffer, 0, (int)info.Cch), (int)info.Cch, ref rect, 0x25 | ((state & 0x100) != 0 ? 0x100000u : 0)); // DT_CENTER | DT_VCENTER | DT_SINGLELINE, DT_HIDEPREFIX
+        DrawText(dc, new string(buffer, 0, (int)info.Cch), (int)info.Cch, ref rect, 0x25 | ((itemState & 0x100) != 0 ? 0x100000u : 0)); // DT_CENTER | DT_VCENTER | DT_SINGLELINE, DT_HIDEPREFIX
         if (font != 0) { SelectObject(dc, previous); DeleteObject(font); }
     }
     private static void Fill(nint dc, Rect rect, uint color)

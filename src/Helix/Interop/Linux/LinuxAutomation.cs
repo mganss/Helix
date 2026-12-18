@@ -93,10 +93,10 @@ internal sealed unsafe partial class LinuxAutomation : IDisposable
             for (var i = 0; i < 80; i++)
             {
                 var (f, k) = i < 20 ? ((b & c) | (~b & d), 0x5A827999u) : i < 40 ? (b ^ c ^ d, 0x6ED9EBA1u) : i < 60 ? ((b & c) | (b & d) | (c & d), 0x8F1BBCDCu) : (b ^ c ^ d, 0xCA62C1D6u);
-                var temp = uint.RotateLeft(a, 5) + f + e + k + w[i];
+                var temp = unchecked(uint.RotateLeft(a, 5) + f + e + k + w[i]);
                 e = d; d = c; c = uint.RotateLeft(b, 30); b = a; a = temp;
             }
-            h0 += a; h1 += b; h2 += c; h3 += d; h4 += e;
+            unchecked { h0 += a; h1 += b; h2 += c; h3 += d; h4 += e; } // Addition modulo 2^32, as the algorithm defines it.
         }
         var hash = new byte[20];
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(hash, h0);

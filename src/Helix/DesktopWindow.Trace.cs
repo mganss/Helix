@@ -67,7 +67,7 @@ public sealed partial class DesktopWindow
     private void PageTrace(JsonValue value)
     {
         if (value["start"] is not null) { pageTrace = true; return; }
-        var key = value["render"] is { } render ? render.GetInt64() : -value.Get("effects").GetInt64();
+        var key = value["render"] is { } renderId ? renderId.GetInt64() : -value.Get("effects").GetInt64();
         if (awaitingPage is null || !awaitingPage.Remove(key, out var entry)) return;
         if (awaitingPage.Count == 0) awaitingPage = null; // Nothing stays allocated once tracing stops.
         EmitTrace(new HelixTraceEntry

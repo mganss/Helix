@@ -6,7 +6,7 @@ namespace Helix.Interop;
 internal static unsafe class Com
 {
     internal static void* Method(nint instance, int slot) => (*(void***)instance)[slot];
-    internal static void Check(int result) { if (result < 0) throw new ComFailure(result); }
+    internal static void Check(int result) { if (result < 0) throw new ComCallException(result); }
     internal static nint Query(nint instance, Guid iid)
     {
         Check(TryQuery(instance, iid, out var result));
@@ -79,7 +79,7 @@ internal readonly ref struct Apartment
     public void Dispose() { if (entered) Win32.CoUninitialize(); }
 }
 
-internal sealed class ComFailure(int result) : Exception("COM call failed")
+internal sealed class ComCallException(int result) : Exception("COM call failed")
 {
     internal int Result { get; } = result;
 }

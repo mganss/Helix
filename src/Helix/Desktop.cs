@@ -608,7 +608,8 @@ internal static unsafe class ShellNative
         var wide = size * 2;
         byte[] coverage;
         int top, bottom, left, right;
-        for (var em = (int)Math.Round(size * (text.Length == 1 ? 0.8 : 0.7)); ; em--)
+        var em = (int)Math.Round(size * (text.Length == 1 ? 0.8 : 0.7));
+        while (true)
         {
             coverage = Ink(text, wide, size, em);
             (top, bottom, left, right) = (size, -1, wide, -1);
@@ -616,6 +617,7 @@ internal static unsafe class ShellNative
                 for (var x = 0; x < wide; x++)
                     if (coverage[y * wide + x] > 0) { top = Math.Min(top, y); bottom = Math.Max(bottom, y); left = Math.Min(left, x); right = Math.Max(right, x); }
             if (right - left + 1 <= size * 0.8 || em <= 6) break;
+            em--;
         }
         // Font metrics put digits below the middle of the line, so centre the inked pixels themselves.
         var (shiftX, shiftY) = bottom < 0 ? (0, 0) : ((size - 1 - left - right) / 2, (size - 1 - top - bottom) / 2);
@@ -659,16 +661,6 @@ internal static unsafe class ShellNative
         }
         finally { DeleteObject(font); DeleteObject(bitmap); DeleteDC(dc); }
     }
-    /// <summary>An icon from .ico file contents, made from the image closest to <paramref name="size"/>. The caller destroys it.</summary>
-    internal static nint CreateIcon(byte[] ico, int size)
-    {
-        var (offset, length) = IconImage(ico, size);
-        fixed (byte* bits = &ico[offset])
-        {
-            var icon = CreateIconFromResourceEx(bits, (uint)length, 1, 0x00030000, size, size, 0);
-            return icon != 0 ? icon : throw new ArgumentException("The .ico file's image could not be read.", nameof(ico));
-        }
-    }
     /// <summary>The image to scale to <paramref name="size"/>: the smallest at least that size, else the largest; then the most
     /// colours. Throws <see cref="ArgumentException"/> for data that is not an .ico file.</summary>
     internal static (int Offset, int Length) IconImage(ReadOnlySpan<byte> ico, int size)
@@ -680,7 +672,7 @@ internal static unsafe class ShellNative
         for (var i = 0; i < count; i++)
         {
             var entry = ico.Slice(6 + 16 * i, 16);
-            var image = (Width: entry[0] == 0 ? 256 : entry[0], Bits: (int)ReadUInt16(entry[6..]), Offset: ReadInt32(entry[12..]), Length: ReadInt32(entry[8..]));
+            var image = (Width: entry[0] == 0 ? 256 : entry[0], Bits: ReadUInt16(entry[6..]), Offset: ReadInt32(entry[12..]), Length: ReadInt32(entry[8..]));
             if (image.Offset < 6 || image.Length <= 0 || (long)image.Offset + image.Length > ico.Length)
                 throw new ArgumentException("The .ico file is truncated.", nameof(ico));
             if (best.Length == 0 || Better(image.Width, image.Bits, best.Width, best.Bits)) best = image;
@@ -693,6 +685,16 @@ internal static unsafe class ShellNative
             : bits > bestBits;
         static int ReadUInt16(ReadOnlySpan<byte> data) => System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(data);
         static int ReadInt32(ReadOnlySpan<byte> data) => System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(data);
+    }
+    /// <summary>An icon from .ico file contents, made from the image closest to <paramref name="size"/>. The caller destroys it.</summary>
+    internal static nint CreateIcon(byte[] ico, int size)
+    {
+        var (offset, length) = IconImage(ico, size);
+        fixed (byte* bits = &ico[offset])
+        {
+            var icon = CreateIconFromResourceEx(bits, (uint)length, 1, 0x00030000, size, size, 0);
+            return icon != 0 ? icon : throw new ArgumentException("The .ico file's image could not be read.", nameof(ico));
+        }
     }
     /// <summary>An alpha icon from <see cref="DrawBadge"/> pixels. The caller destroys it.</summary>
     internal static nint CreateIcon(uint[] pixels, int size)

@@ -93,7 +93,7 @@ public sealed partial class HelixProbe : IAsyncDisposable
             try { if ((actual = await EvalAsync(expression)) == expected) return; }
             catch (InvalidOperationException e) { actual = e.Message; }
             if (DateTime.UtcNow > deadline) throw new TimeoutException($"Expected {expression} to be {expected}, was {actual}.");
-            await Task.Delay(50);
+            await Task.Delay(50, stop.Token);
         }
     }
 
@@ -173,10 +173,11 @@ public sealed partial class HelixProbe : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await CloseAsync();
-        stop.Cancel();
+        await stop.CancelAsync();
         try { socket.Abort(); } catch { }
         if (receiving is not null) try { await receiving; } catch { }
         socket.Dispose();
+        stop.Dispose();
         Process.Dispose();
     }
 
@@ -225,7 +226,7 @@ public sealed partial class HelixProbe : IAsyncDisposable
             w.WriteEndObject();
         }
         await socket.SendAsync(buffer.ToArray(), WebSocketMessageType.Text, true, stop.Token);
-        return await completion.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        return await completion.Task.WaitAsync(TimeSpan.FromSeconds(30), stop.Token);
     }
     private async Task ReceiveAsync()
     {
@@ -235,7 +236,7 @@ public sealed partial class HelixProbe : IAsyncDisposable
         {
             var part = await socket.ReceiveAsync(buffer, stop.Token);
             if (part.MessageType == WebSocketMessageType.Close) break;
-            message.Write(buffer, 0, part.Count);
+            await message.WriteAsync(buffer.AsMemory(0, part.Count), stop.Token);
             if (!part.EndOfMessage) continue;
             using var document = JsonDocument.Parse(message.ToArray());
             message.SetLength(0);

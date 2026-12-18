@@ -299,7 +299,9 @@ internal sealed unsafe partial class CocoaHost
                 Send(menu, "popUpMenuPositioningItem:atLocation:inView:", 0, new CGPoint { X = 0, Y = frame.Height + 4 }, button);
             }
             else Send(menu, "popUpMenuPositioningItem:atLocation:inView:", 0, Point(Class("NSEvent"), "mouseLocation"), 0);
-            return popupChoice > 0 && popupChoice <= commands.Count ? commands[popupChoice - 1].Id : null;
+            // PopupItemChosen sets the choice from inside the menu's modal loop.
+            var choice = Volatile.Read(ref popupChoice);
+            return choice > 0 && choice <= commands.Count ? commands[choice - 1].Id : null;
         }
         finally { objc_autoreleasePoolPop(pool); }
     }
@@ -456,8 +458,9 @@ internal sealed unsafe partial class CocoaHost
                 paths = new string[Count(urls)];
                 for (var i = 0; i < paths.Length; i++) paths[i] = UrlPath(Item(urls, i))!;
             }
+            if (paths.Length == 0) return null;
             if (save && options.DefaultExtension is { Length: > 0 } extension && Path.GetExtension(paths[0]).Length == 0) paths[0] += "." + extension.TrimStart('.');
-            return paths.Length == 0 ? null : paths;
+            return paths;
         }
         finally { objc_autoreleasePoolPop(pool); }
     }
@@ -575,7 +578,6 @@ internal sealed unsafe partial class CocoaHost
 
     // The tray icon is a status item in the menu bar; it shows the application's icon, or the one given.
     private nint statusItem;
-    private string trayTooltip = "";
     internal override void TrayAdd(string tooltip)
     {
         if (statusItem != 0) { TrayUpdate(tooltip); return; }
@@ -591,7 +593,6 @@ internal sealed unsafe partial class CocoaHost
     }
     internal override void TrayUpdate(string tooltip)
     {
-        trayTooltip = tooltip;
         if (statusItem == 0) return;
         var pool = objc_autoreleasePoolPush();
         Send(Send(statusItem, "button"), "setToolTip:", Str(tooltip));
@@ -637,9 +638,9 @@ internal sealed unsafe partial class CocoaHost
     private readonly List<int> hotKeys = [];
     internal override int RegisterHotKey(int id, uint modifiers, uint key)
     {
-        var result = MacHotKeys.Register(this, id, modifiers, key);
-        if (result == 0) hotKeys.Add(id);
-        return result;
+        var hr = MacHotKeys.Register(this, id, modifiers, key);
+        if (hr == 0) hotKeys.Add(id);
+        return hr;
     }
     internal override void UnregisterHotKey(int id)
     {

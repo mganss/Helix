@@ -38,7 +38,7 @@
             }
         </ol>
         <form action="send" class="row">
-            <input id="message" name="message" autocomplete="off" placeholder="Type a message and press Enter" data-info="after-render" />
+            <input id="message" name="message" aria-label="Message" autocomplete="off" placeholder="Type a message and press Enter" data-info="after-render" />
             <button type="submit" data-info="after-render">Send</button>
         </form>
         <button type="button" class="ghost small" on:click="chatTop" data-info="scroll-into-view">Scroll to the first message</button>

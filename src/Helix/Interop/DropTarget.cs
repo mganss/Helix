@@ -67,7 +67,12 @@ internal sealed unsafe class DropTarget
                 + (screen is { } point ? $" at client {Client(point).X},{Client(point).Y}" : ""));
             return result;
         }
-        catch (Exception e) { try { onError(e); } catch { } if (effect != null) *effect = 0; return 0; }
+        catch (Exception e)
+        {
+            try { onError(e); } catch { }
+            if (effect != null) *effect = 0;
+            return 0;
+        }
         finally { SetThreadDpiAwarenessContext(previous); }
     }
 

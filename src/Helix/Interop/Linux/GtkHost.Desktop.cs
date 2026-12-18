@@ -340,7 +340,7 @@ internal sealed unsafe partial class GtkHost
     }
     /// <summary>For tests: what the X11 window manager reports for the window, or null under Wayland.</summary>
     internal (bool WindowManager, string[] States, int[] IconWidths, (int X, int Y, int Width, int Height)? WorkArea)? X11Report() =>
-        mapped && X11.For(surface) is { } x && X11.Report(x) is var (manager, states, icon) ? (manager, states, icon, WorkArea()) : null;
+        mapped && X11.For(surface) is { } x && X11.Report(x) is var (manager, states, iconWidths) ? (manager, states, iconWidths, WorkArea()) : null;
     internal override void ApplyTheme(bool dark, uint? background)
     {
         // Dark title bars, dialogs and menus, and the page's prefers-color-scheme.
@@ -399,10 +399,12 @@ internal sealed unsafe partial class GtkHost
         gtk_popover_popup(popover);
         while (open && !closed) { g_main_context_iteration(0, 1); open = ((StrongBox<bool>)handle.Target!).Value; }
         // The chosen entry's action may run just after the popover closes.
-        while (g_main_context_pending(0) != 0 && menuChoice == 0) g_main_context_iteration(0, 0);
+        while (g_main_context_pending(0) != 0 && Volatile.Read(ref menuChoice) == 0) g_main_context_iteration(0, 0);
         handle.Free();
         if (!closed) { gtk_widget_insert_action_group(view, "menu", 0); gtk_widget_unparent(popover); }
-        return menuChoice > 0 && menuChoice <= commands.Count ? commands[menuChoice - 1].Id : null;
+        // MenuActivated sets the choice from inside the main loop iterations above.
+        var choice = Volatile.Read(ref menuChoice);
+        return choice > 0 && choice <= commands.Count ? commands[choice - 1].Id : null;
     }
     [StructLayout(LayoutKind.Sequential)]
     private struct GdkRectangle { internal int X, Y, Width, Height; }
@@ -647,8 +649,9 @@ internal sealed unsafe partial class GtkHost
         }
         else paths = [Take(g_file_get_path(pending.Result))];
         g_object_unref(pending.Result);
+        if (paths.Length == 0) return null;
         if (save && options.DefaultExtension is { Length: > 0 } extension && Path.GetExtension(paths[0]).Length == 0) paths[0] += "." + extension;
-        return paths.Length == 0 ? null : paths;
+        return paths;
     }
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void FileChosen(nint dialog, nint asyncResult, nint data)
@@ -719,7 +722,6 @@ internal sealed unsafe partial class GtkHost
     internal override (nint Icon, int Applied, bool Shown) TrayState => default;
 
     // Find in page through WebKit's find controller. It reports counts, not the current match, which is counted here.
-    private string findText = "";
     private int findMatch, findCount;
     private bool findActive;
     private Action<int, int>? findCompleted;
@@ -734,7 +736,6 @@ internal sealed unsafe partial class GtkHost
             Connect(controller, "failed-to-find-text", (delegate* unmanaged[Cdecl]<nint, nint, void>)&FindFailed, id);
             findSignals = true;
         }
-        findText = text;
         findOptions = WEBKIT_FIND_OPTIONS_WRAP_AROUND | (options.CaseSensitive ? 0 : WEBKIT_FIND_OPTIONS_CASE_INSENSITIVE) | (options.WholeWord ? WEBKIT_FIND_OPTIONS_AT_WORD_STARTS : 0);
         if (text.Length == 0) { StopFind(); completed(0, 0); return; }
         findActive = true; findMatch = 0; findCount = 0; findCompleted = completed;

@@ -55,8 +55,8 @@ internal sealed unsafe partial class GtkHost : WindowHost
     internal (double X, double Y) ViewOrigin()
     {
         var origin = default(Graphene);
-        var result = default(Graphene);
-        return gtk_widget_compute_point(view, window, (nint)(&origin), (nint)(&result)) != 0 ? (result.X, result.Y) : (0, 0);
+        var point = default(Graphene);
+        return gtk_widget_compute_point(view, window, (nint)(&origin), (nint)(&point)) != 0 ? (point.X, point.Y) : (0, 0);
     }
     [StructLayout(LayoutKind.Sequential)]
     private struct Graphene { internal float X, Y; }
@@ -140,7 +140,7 @@ internal sealed unsafe partial class GtkHost : WindowHost
         webkit_settings_set_javascript_can_open_windows_automatically(settings, 0);
         webkit_settings_set_enable_back_forward_navigation_gestures(settings, 0);
         fixed (Rgba* color = &background) webkit_web_view_set_background_color(view, (nint)color);
-        if (zoom != 1) webkit_web_view_set_zoom_level(view, zoom);
+        if (zoom is not 1.0) webkit_web_view_set_zoom_level(view, zoom);
 
         var automationScript = DebuggingPort is not null && AutomationSupported ? LinuxAutomation.PageScript + "\n" : "";
         var user = webkit_user_script_new(Prologue + "\n" + automationScript + script, 1, 0, 0, 0); // WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START
@@ -336,8 +336,8 @@ internal sealed unsafe partial class GtkHost : WindowHost
         }
         if (text.StartsWith("files:", StringComparison.Ordinal))
         {
-            if (WithFiles(text) is not { } message) return; // Waits for the drop's files.
-            text = message;
+            if (WithFiles(text) is not { } withFiles) return; // Waits for the drop's files.
+            text = withFiles;
         }
         if (text.Length > 1024 * 1024 || !text.StartsWith('{')) return;
         fixed (char* json = text) message(state, json);
@@ -569,9 +569,9 @@ internal sealed unsafe partial class GtkHost : WindowHost
     /// <summary>A file below the asset folder, streamed from disk; anything else, including paths that leave the folder, is a 404.</summary>
     private void ServeFile(nint request, string path)
     {
-        var root = Path.TrimEndingDirectorySeparator(assets) + Path.DirectorySeparatorChar;
-        var file = Path.GetFullPath(Path.Combine(root, path.Replace('\\', '/')));
-        if (path.Length == 0 || !file.StartsWith(root, StringComparison.Ordinal) || !File.Exists(file)) { Respond(request, ResourceResponse.NotFound); return; }
+        var assetRoot = Path.TrimEndingDirectorySeparator(assets) + Path.DirectorySeparatorChar;
+        var file = Path.GetFullPath(Path.Combine(assetRoot, path.Replace('\\', '/')));
+        if (path.Length == 0 || !file.StartsWith(assetRoot, StringComparison.Ordinal) || !File.Exists(file)) { Respond(request, ResourceResponse.NotFound); return; }
         var gfile = g_file_new_for_path(file);
         nint error = 0;
         var stream = g_file_read(gfile, 0, &error);

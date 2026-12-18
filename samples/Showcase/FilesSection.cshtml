@@ -60,7 +60,7 @@
                         <dt>Image</dt>
                         <dd>
                             @if (State.PastedImage is null) { <span>—</span> }
-                            else { <img class="pasted" src="/clipboard/@(State.PasteCount).png" alt="The image on the clipboard" /> }
+                            else { <img class="pasted" src="/clipboard/@(State.PasteCount).png" alt="Pasted from the clipboard" /> }
                         </dd>
                     </dl>
                 }
@@ -71,7 +71,7 @@
     <section class="card" data-info="find">
         <header><h2>Find in page</h2><code>FindAsync</code></header>
         <form action="find" class="row">
-            <input id="find-text" name="findText" type="search" value="@State.FindText" autocomplete="off" data-info="find" />
+            <input id="find-text" name="findText" type="search" aria-label="Text to find" value="@State.FindText" autocomplete="off" data-info="find" />
             <button type="submit" data-info="find">Find</button>
         </form>
         <div class="row">

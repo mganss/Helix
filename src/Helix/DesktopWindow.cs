@@ -158,11 +158,6 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     /// Linux and macOS, where WebKit cannot serve https itself. Pages that use relative URLs need neither.</summary>
     public static string Origin => OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() ? Interop.Linux.GtkHost.DocumentUrl[..12] : "https://app.helix.local/";
 
-    /// <summary>Registers an action that receives form data and returns a reply. Afterwards the page renders, as <paramref name="refresh"/> sets.
-    /// <paramref name="concurrency"/> sets what an invocation does while an earlier one runs; an ignored one replies <c>null</c>.</summary>
-    public void MapAction(string name, Func<JsonElement, CancellationToken, ValueTask<JsonElement>> action, Refresh refresh = default,
-        ActionConcurrency concurrency = ActionConcurrency.Queue) =>
-        AddAction(name, async (value, _, ct) => FromElement(await action(ToElement(value), ct)), refresh, concurrency);
     // JsonElement appears only in the public overloads that take one, so apps that never call them leave System.Text.Json out.
     internal static JsonElement ToElement(JsonValue? value)
     {
@@ -196,6 +191,11 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     /// The token is cancelled by <see cref="CancelAction"/>, a <c>cancel/&lt;name&gt;</c> form action, or closing the window.</summary>
     public void MapAction(string name, Func<CancellationToken, Task> action, Refresh refresh = default, ActionConcurrency concurrency = ActionConcurrency.Queue) =>
         AddAction(name, async (_, _, ct) => { await action(ct); return null; }, refresh, concurrency);
+    /// <summary>Registers an action that receives form data and returns a reply. Afterwards the page renders, as <paramref name="refresh"/> sets.
+    /// <paramref name="concurrency"/> sets what an invocation does while an earlier one runs; an ignored one replies <c>null</c>.</summary>
+    public void MapAction(string name, Func<JsonElement, CancellationToken, ValueTask<JsonElement>> action, Refresh refresh = default,
+        ActionConcurrency concurrency = ActionConcurrency.Queue) =>
+        AddAction(name, async (value, _, ct) => FromElement(await action(ToElement(value), ct)), refresh, concurrency);
     /// <summary>Handles an action whose newest invocation wins, such as a search: each invocation cancels the previous
     /// <paramref name="load"/>, and only the newest result reaches <paramref name="apply"/> (on the UI thread) and renders, even when
     /// a load ignores its token. <paramref name="load"/> returns a result and leaves UI state alone; it runs on the UI thread
@@ -220,14 +220,6 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     /// <paramref name="update"/> sets when the field sends: on every edit, or with <see cref="BindingUpdate.Change"/> when it commits.</summary>
     public void Bind(string name, Action<JsonElement> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) =>
         AddBinding(name, value => setter(ToElement(value)), refresh, update);
-    private void AddBinding(string name, Action<JsonValue> setter, Refresh refresh, BindingUpdate update)
-    {
-        if (hasRun) throw new InvalidOperationException("Register bindings before Run.");
-        if (update is not (BindingUpdate.Input or BindingUpdate.Change)) throw new ArgumentOutOfRangeException(nameof(update));
-        bindings.Add(name, setter);
-        bindingRefresh[name] = refresh;
-        if (update == BindingUpdate.Change) changeBindings.Add(name);
-    }
     /// <summary>Binds a text field, or any field, to its value as text.</summary>
     public void Bind(string name, Action<string> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) =>
         AddBinding(name, e => setter(e.Text()), refresh, update);
@@ -237,7 +229,15 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         AddBinding(name, e => { if (Number(e) is { } value) setter(value); }, refresh, update);
     /// <summary>Binds a field whose value is a whole number, such as a select of indexes.</summary>
     public void Bind(string name, Action<int> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) =>
-        AddBinding(name, e => { if (Number(e) is { } value && value == Math.Floor(value) && value is >= int.MinValue and <= int.MaxValue) setter((int)value); }, refresh, update);
+        AddBinding(name, e => { if (Number(e) is { } value && double.IsInteger(value) && value is >= int.MinValue and <= int.MaxValue) setter((int)value); }, refresh, update);
+    private void AddBinding(string name, Action<JsonValue> setter, Refresh refresh, BindingUpdate update)
+    {
+        if (hasRun) throw new InvalidOperationException("Register bindings before Run.");
+        if (update is not (BindingUpdate.Input or BindingUpdate.Change)) throw new ArgumentOutOfRangeException(nameof(update));
+        bindings.Add(name, setter);
+        bindingRefresh[name] = refresh;
+        if (update == BindingUpdate.Change) changeBindings.Add(name);
+    }
     private static double? Number(JsonValue e) => e.Kind switch
     {
         JsonKind.Number => e.GetDouble(),
@@ -265,8 +265,8 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         Begin();
         topLevel = true;
         var previous = SynchronizationContext.Current;
-        var context = UiContext.OnThread = new UiContext();
-        SynchronizationContext.SetSynchronizationContext(context);
+        var uiContext = UiContext.OnThread = new UiContext();
+        SynchronizationContext.SetSynchronizationContext(uiContext);
         ConsoleClose.Register(this);
         try
         {
@@ -282,7 +282,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         {
             ConsoleClose.Unregister(this);
             Cleanup();
-            foreach (var window in context.Windows()) window.Cleanup(); // Still open after WM_QUIT.
+            foreach (var window in uiContext.Windows()) window.Cleanup(); // Still open after WM_QUIT.
             Interop.ToastActivator.Stop();
             Interop.WindowHost.RunDeferred();
             UiContext.OnThread = null;
@@ -726,12 +726,12 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
 
     private async Task<string> RenderPageHtmlAsync()
     {
-        var context = new RenderContext(Viewport);
-        RenderContext.Current.Value = context;
+        var renderContext = new RenderContext(Viewport);
+        RenderContext.Current.Value = renderContext;
         try
         {
             var html = await render();
-            regions = context.Regions;
+            regions = renderContext.Regions;
             seenRegions.UnionWith(regions.Keys);
             pageRendered = true;
             return html;
@@ -753,12 +753,12 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         // A page render since the request may have removed the region; like an unknown region, it then renders the page.
         if (!regions.TryGetValue(name, out var region)) return await RenderPageAsync();
         var started = Tracing ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-        var context = new RenderContext(Viewport);
-        RenderContext.Current.Value = context;
+        var renderContext = new RenderContext(Viewport);
+        RenderContext.Current.Value = renderContext;
         string html;
         try { html = await region(); }
         finally { RenderContext.Current.Value = null; }
-        foreach (var (key, factory) in context.Regions) { regions[key] = factory; seenRegions.Add(key); }
+        foreach (var (key, factory) in renderContext.Regions) { regions[key] = factory; seenRegions.Add(key); }
         var id = ++revision;
         var bytes = Post(w =>
         {

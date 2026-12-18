@@ -105,7 +105,7 @@ internal static unsafe class ClipboardNative
                 fixed (byte* target = pixels)
                     Com.Check(((delegate* unmanaged[Stdcall]<nint, void*, uint, uint, byte*, int>)Com.Method(converter, WindowsAbi.WICFormatConverter.CopyPixels))(converter, null, (uint)stride, (uint)size, target));
             }
-            catch (ComFailure) { throw new ArgumentException("The PNG image could not be read.", nameof(png)); }
+            catch (ComCallException) { throw new ArgumentException("The PNG image could not be read.", nameof(png)); }
             // BITMAPINFOHEADER: size, width, height (positive: bottom row first), planes, bits per pixel, BI_RGB, image size.
             var dib = new byte[40 + size];
             BinaryPrimitives.WriteInt32LittleEndian(dib, 40);
@@ -168,7 +168,7 @@ internal static unsafe class ClipboardNative
                 Com.Check(((delegate* unmanaged[Stdcall]<nint, byte*, uint, uint*, int>)Com.Method(stream, WindowsAbi.Stream.Read))(stream, target, (uint)result.Length, &read));
             return read == result.Length ? result : null;
         }
-        catch (ComFailure) { return null; }
+        catch (ComCallException) { return null; }
         finally { Com.Release(ref frame); Com.Release(ref encoder); Com.Release(ref stream); Com.Release(ref converter); Com.Release(ref factory); }
     }
 

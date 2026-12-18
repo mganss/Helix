@@ -56,7 +56,7 @@ internal sealed unsafe partial class MacAutomation : IDisposable
             new Thread(() => Serve(fd)) { IsBackground = true, Name = "Helix automation client" }.Start();
         }
     }
-    private bool ReadExactly(int fd, Span<byte> buffer)
+    private static bool ReadExactly(int fd, Span<byte> buffer)
     {
         fixed (byte* data = buffer)
             for (var done = 0; done < buffer.Length;)
@@ -139,7 +139,7 @@ internal sealed unsafe partial class MacAutomation : IDisposable
             dispatch_async_f(MainQueue, 0, &RunCommands);
         }
     }
-    private static readonly object writing = new();
+    private static readonly Lock writing = new();
     private static void Frame(int fd, byte opcode, ReadOnlySpan<byte> payload)
     {
         var header = payload.Length < 126 ? 2 : payload.Length < 65536 ? 4 : 10;

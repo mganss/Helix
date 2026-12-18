@@ -39,7 +39,7 @@
         <button role="menuitem" on:click="palette" data-value-mode="files">Open file… <kbd>@Desktop.KeyLabel("ctrl+p")</kbd></button>
         <button role="menuitem" on:click="save" disabled="@(State.Active is null)">Save in session <kbd>@Desktop.KeyLabel("ctrl+s")</kbd></button>
         <button role="menuitem" on:click="closeActive" disabled="@(State.Active is null)">Close editor <kbd>@Desktop.KeyLabel("ctrl+w")</kbd></button>
-        <hr role="separator" />
+        <hr />
         <button role="menuitem" on:click="palette" data-value-mode="commands">Commands… <kbd>@Desktop.KeyLabel("ctrl+shift+p")</kbd></button>
     </div>
     <div class="workbench @(!State.Sidebar ? "sidebar-off" : "") @(!State.Notes ? "notes-off" : "")">

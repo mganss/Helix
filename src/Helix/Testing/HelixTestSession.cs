@@ -191,7 +191,7 @@ public sealed partial class HelixTestSession
         {
             while (!done())
             {
-                if (queue.TryTake(out var item, 20)) item.Callback(item.State);
+                if (queue.TryTake(out var item, 20, CancellationToken.None)) item.Callback(item.State); // Times out instead: the deadline ends the wait.
                 else if (DateTime.UtcNow > deadline) throw new TimeoutException($"Timed out waiting for {what}.");
             }
             // Let work that the reply released (continuations after the render) finish too.
@@ -211,7 +211,7 @@ public sealed partial class HelixTestSession
         try { return action(); } finally { SynchronizationContext.SetSynchronizationContext(previous); }
     }
 
-    internal void Post(SendOrPostCallback callback, object? state) => queue.Add((callback, state));
+    internal void Post(SendOrPostCallback callback, object? state) => queue.Add((callback, state), CancellationToken.None);
     internal void ShowNotification(Notification notification)
     {
         if (notification.Tag is { } tag) notifications.RemoveAll(n => n.Tag == tag);

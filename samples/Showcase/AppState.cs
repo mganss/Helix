@@ -108,7 +108,7 @@ public sealed class AppState
         string[] kinds = ["Document", "Image", "Archive", "Spreadsheet", "Audio"];
         string[] extensions = [".md", ".png", ".zip", ".xlsx", ".flac"];
         var random = new Random(7);
-        var start = new DateTime(2026, 1, 1);
+        var start = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Local);
         var rows = new List<FileRow>(count);
         for (var i = 0; i < count; i++)
         {

@@ -66,8 +66,8 @@ internal sealed unsafe partial class WindowsHost
                 if (printer && options.Printer is { } name) Com.Check(Com.String(settings2, Abi.PrintSettings2.put_PrinterName, name));
                 if (printer) Com.Check(Com.SetInt(settings2, Abi.PrintSettings2.put_Copies, options.Copies));
             }
-            var result = settings; settings = 0;
-            return result;
+            var created = settings; settings = 0;
+            return created;
         }
         finally { Com.Release(ref settings2); Com.Release(ref settings); Com.Release(ref environment6); }
     }

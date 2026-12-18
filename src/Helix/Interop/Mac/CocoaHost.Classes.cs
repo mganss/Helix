@@ -11,7 +11,7 @@ internal sealed unsafe partial class CocoaHost
     private static void DefineClasses()
     {
         var b = BoolType;
-        hostClass = DefineClass("HelixHost", "NSObject",
+        DefineClass("HelixHost", "NSObject",
             ["NSWindowDelegate", "WKNavigationDelegate", "WKUIDelegate", "WKScriptMessageHandler", "WKURLSchemeHandler", "NSDraggingSource"],
             [
                 ("windowShouldClose:", (nint)(delegate* unmanaged<nint, nint, nint, byte>)&WindowShouldClose, b + "@:@"),

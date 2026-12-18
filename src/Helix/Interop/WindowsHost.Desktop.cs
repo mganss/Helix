@@ -51,46 +51,46 @@ internal sealed unsafe partial class WindowsHost
     // The messages an interactive window turns into events. Runs inside the window procedure, before the host's own handling.
     private nint? DesktopMessage(uint id, nuint wp, nint lp)
     {
-        var events = this.events!;
+        var windowEvents = this.events!;
         if (menuHook?.Invoke(id, wp, lp) is { } menuHandled) return menuHandled;
         switch (id)
         {
             case 0x10: // WM_CLOSE
-                return events.Closing() ? null : 0;
+                return windowEvents.Closing() ? null : 0;
             case 0x4A when ((CopyData*)lp)->Data == ShellNative.ForwardMarker: // WM_COPYDATA from SingleInstance
                 var forwarded = ShellNative.ReadForwarded(lp);
                 Activate();
-                events.SecondInstance(forwarded);
+                windowEvents.SecondInstance(forwarded);
                 return 1;
             case TrayMessage:
                 switch ((uint)(lp & 0xFFFF))
                 {
-                    case 0x400 or 0x401: events.TrayClicked(); break; // NIN_SELECT, NIN_KEYSELECT
-                    case 0x7B: events.TrayMenu(); break; // WM_CONTEXTMENU
-                    case 0x405: events.TrayNotificationClicked(); break; // NIN_BALLOONUSERCLICK
+                    case 0x400 or 0x401: windowEvents.TrayClicked(); break; // NIN_SELECT, NIN_KEYSELECT
+                    case 0x7B: windowEvents.TrayMenu(); break; // WM_CONTEXTMENU
+                    case 0x405: windowEvents.TrayNotificationClicked(); break; // NIN_BALLOONUSERCLICK
                 }
                 return 0;
             case 0x218: // WM_POWERBROADCAST
                 switch (wp)
                 {
-                    case 0x4: events.Power(PowerSignal.Suspend); break; // PBT_APMSUSPEND
-                    case 0x7 or 0x12: events.Power(PowerSignal.Resume); break; // PBT_APMRESUMESUSPEND, PBT_APMRESUMEAUTOMATIC
-                    case 0xA: events.Power(PowerSignal.StatusChanged); break; // PBT_APMPOWERSTATUSCHANGE
+                    case 0x4: windowEvents.Power(PowerSignal.Suspend); break; // PBT_APMSUSPEND
+                    case 0x7 or 0x12: windowEvents.Power(PowerSignal.Resume); break; // PBT_APMRESUMESUSPEND, PBT_APMRESUMEAUTOMATIC
+                    case 0xA: windowEvents.Power(PowerSignal.StatusChanged); break; // PBT_APMPOWERSTATUSCHANGE
                 }
                 return null;
             case 0x2B1 when wp is 7 or 8: // WM_WTSSESSION_CHANGE: WTS_SESSION_LOCK, UNLOCK
-                events.Session(wp == 7 ? SessionChange.Lock : SessionChange.Unlock);
+                windowEvents.Session(wp == 7 ? SessionChange.Lock : SessionChange.Unlock);
                 return null;
             case 0x16 when wp != 0: // WM_ENDSESSION with the session really ending
                 EndSession(lp);
                 return 0;
             case 2: StopPowerEvents(); return null; // WM_DESTROY
-            case 0x312 when events.HotKey((int)wp): return 0; // WM_HOTKEY
+            case 0x312 when windowEvents.HotKey((int)wp): return 0; // WM_HOTKEY
             case 0x1A or 0x15 or 0x320: // WM_SETTINGCHANGE, WM_SYSCOLORCHANGE, WM_DWMCOLORIZATIONCOLORCHANGED
-                events.SettingsChanged();
+                windowEvents.SettingsChanged();
                 return null;
         }
-        if (id == TaskbarButtonCreated) events.TaskbarButtonCreated();
+        if (id == TaskbarButtonCreated) windowEvents.TaskbarButtonCreated();
         return null;
     }
     // Windows may end the process once WM_ENDSESSION returns, so the window closes here: Closing runs (see WM_CLOSE), the

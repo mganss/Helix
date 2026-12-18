@@ -17,7 +17,7 @@
 
     <section class="card" data-info="signals">
         <header><h2>Live values</h2><code>Signal</code></header>
-        <div class="gauge" data-signal-class="hot:cpuHot" data-signal-attr="aria-valuenow:cpuPercent" role="meter" aria-label="Simulated load" aria-valuemin="0" aria-valuemax="100" data-info="signals">
+        <div class="gauge" data-signal-class="hot:cpuHot" data-signal-attr="aria-valuenow:cpuPercent" role="meter" aria-label="Simulated load" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-info="signals">
             <div class="gauge-bar" data-signal-style="--level:cpu"><span></span></div>
             <b data-signal-text="cpuText">0%</b>
         </div>
@@ -31,7 +31,7 @@
     <section class="card wide" data-info="virtual-list">
         <header><h2>100,000 rows</h2><code>VirtualList</code></header>
         <div class="row">
-            <input id="filter" name="filter" type="search" autocomplete="off" placeholder="Filter by name or kind" value="@State.Filter" data-info="virtual-list" />
+            <input id="filter" name="filter" type="search" aria-label="Filter" autocomplete="off" placeholder="Filter by name or kind" value="@State.Filter" data-info="virtual-list" />
             <span class="stat"><b>@State.FilteredRows.Count.ToString("N0")</b> rows</span>
         </div>
         <div class="table-scroll" id="rows-scroll" data-info="virtual-list">

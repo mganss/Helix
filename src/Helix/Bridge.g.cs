@@ -159,7 +159,7 @@ if (name) submit(form, e.submitter, name);
 
 
 const flags = new Set(['stop', 'prevent', 'self', 'debounce', 'throttle', 'ctrl', 'shift', 'alt', 'meta']);
-const mac = /^Mac/.test(navigator.platform);
+const mac = navigator.platform.startsWith('Mac');
 const modifierKey = mac ? {ctrl: 'metaKey', shift: 'shiftKey', alt: 'altKey', meta: 'ctrlKey'} : {ctrl: 'ctrlKey', shift: 'shiftKey', alt: 'altKey', meta: 'metaKey'};
 const keyAliases = {esc: 'escape', space: ' ', up: 'arrowup', down: 'arrowdown', left: 'arrowleft', right: 'arrowright', del: 'delete'};
 const timers = new WeakMap();
@@ -232,7 +232,7 @@ document.addEventListener(type, dispatch);
 document.addEventListener('drop', dispatch);
 document.addEventListener('dragstart', dispatch);
 
-const dropZone = e => (e.target instanceof Element ? e.target : e.target?.parentElement)?.closest('[on\\:drop]');
+const dropZone = e => (e.target instanceof Element ? e.target : e.target?.parentElement)?.closest(String.raw`[on\:drop]`);
 let hovered = null;
 const hover = zone => {
 if (hovered === zone) return;
@@ -502,7 +502,7 @@ scheduleVirtual();
 
 const applyRoot = () => {
 const root = document.documentElement;
-root.dataset.platform = mac ? 'macos' : /^Linux/.test(navigator.platform) ? 'linux' : 'windows';
+root.dataset.platform = mac ? 'macos' : navigator.platform.startsWith('Linux') ? 'linux' : 'windows';
 
 if (windowState?.controls != null) root.style.setProperty('--window-controls-left', windowState.controls + 'px');
 if (clientSize) {
@@ -589,12 +589,17 @@ call(state, 'signal', el, name, signals.get(name), state.ctx);
 }
 };
 
+const consoleText = a => {
+if (typeof a === 'string') return a;
+if (a instanceof Error) return a.stack || a.message;
+try { return JSON.stringify(a); } catch { return String(a); }
+};
 const forwardConsole = () => {
 for (const level of ['log', 'info', 'warn', 'error', 'debug']) {
 const original = console[level];
 console[level] = (...args) => {
 original.apply(console, args);
-const text = args.map(a => typeof a === 'string' ? a : a instanceof Error ? a.stack || a.message : (() => { try { return JSON.stringify(a); } catch { return String(a); } })()).join(' ');
+const text = args.map(consoleText).join(' ');
 host.post({id: 0, kind: 'console', name: '', value: {level, text: text.slice(0, 10000)}, event: null, revision});
 };
 }

@@ -360,7 +360,7 @@ public sealed partial class DesktopWindow : IWindowEvents
     {
         var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = OnUiAsync(() => { completion.TrySetResult(callback()); return Task.CompletedTask; })
-            .ContinueWith(t => { if (t.Exception is { } e) completion.TrySetException(e.InnerExceptions); else if (t.IsCanceled) completion.TrySetCanceled(); },
+            .ContinueWith(t => { if (t.Exception is { } e) completion.TrySetException(e.InnerExceptions); else if (t.IsCanceled) completion.TrySetCanceled(lifetime.Token); },
                 TaskContinuationOptions.NotOnRanToCompletion | TaskContinuationOptions.ExecuteSynchronously);
         return completion.Task;
     }
@@ -419,10 +419,10 @@ public sealed partial class DesktopWindow : IWindowEvents
         context?.Remove(this);
         stopHotReload?.Invoke();
         lifetime.Cancel();
-        ready.TrySetCanceled();
+        ready.TrySetCanceled(lifetime.Token);
         // Renders still waiting for the page never run; their callers see the window close.
-        pendingPage?.TrySetCanceled();
-        foreach (var waiting in pendingRegions.Values) waiting.TrySetCanceled();
+        pendingPage?.TrySetCanceled(lifetime.Token);
+        foreach (var waiting in pendingRegions.Values) waiting.TrySetCanceled(lifetime.Token);
         pendingPage = null; pendingRegions.Clear();
         lock (work)
         {

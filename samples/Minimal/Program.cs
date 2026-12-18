@@ -1,4 +1,7 @@
 using Helix;
+
+namespace Minimal;
+
 internal static class Program
 {
     [STAThread]

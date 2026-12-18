@@ -42,8 +42,8 @@ public sealed partial class DesktopWindow
     private static void Validate(PrintOptions? options)
     {
         if (options is null) return;
-        ArgumentOutOfRangeException.ThrowIfLessThan(options.Copies, 1, nameof(options.Copies));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(options.Copies, 999, nameof(options.Copies));
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.Copies, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(options.Copies, 999);
     }
     private static void Complete(TaskCompletionSource<int> completion, int hr, int result)
     {

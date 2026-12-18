@@ -23,7 +23,7 @@
 
     <section class="card" data-info="context-menu">
         <header><h2>Context menus</h2><code>ShowMenuAsync</code></header>
-        <div class="file-card" tabindex="0" on:contextmenu="contextMenu" data-info="context-menu">
+        <div class="file-card" role="button" tabindex="0" on:contextmenu="contextMenu" data-info="context-menu">
             <i class="icon i-document" aria-hidden="true"></i>
             <div><b>Quarterly report.md</b><span>@(State.Pinned ? "Pinned · " : "")Right-click me</span></div>
             <button type="button" class="ghost icon-button" on:click.stop="contextMenu" aria-label="More options" data-info="context-menu"><i class="icon i-more" aria-hidden="true"></i></button>

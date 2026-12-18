@@ -90,7 +90,7 @@ internal sealed class JsonValue
         _ => throw new InvalidOperationException("The value is not a string."),
     };
     internal double GetDouble() => Kind == JsonKind.Number ? number : throw new InvalidOperationException("The value is not a number.");
-    internal long GetInt64() => GetDouble() is var value && value == Math.Floor(value) && value is >= long.MinValue and < long.MaxValue
+    internal long GetInt64() => GetDouble() is var value && double.IsInteger(value) && value is >= long.MinValue and < long.MaxValue
         ? (long)value : throw new InvalidOperationException("The value is not a whole number.");
     internal int GetInt32() => GetInt64() is >= int.MinValue and <= int.MaxValue and var value ? (int)value : throw new InvalidOperationException("The value is not an int.");
     internal bool GetBoolean() => Kind switch
@@ -167,7 +167,7 @@ internal sealed class JsonOutput
     // Whole numbers, nearly all of them, take the integer formatter.
     internal static void WriteNumber(JsonWriter writer, double value)
     {
-        if (value == Math.Floor(value) && Math.Abs(value) <= 9007199254740992) writer.WriteNumber((long)value);
+        if (double.IsInteger(value) && Math.Abs(value) <= 9007199254740992) writer.WriteNumber((long)value);
         else writer.WriteNumber(value);
     }
 }
