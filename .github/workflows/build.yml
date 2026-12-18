@@ -56,6 +56,7 @@ jobs:
           dotnet tool install --global dotnet-coverage
           "SONAR=1" >> $env:GITHUB_ENV
 
+      # The tests are not analyzed. S6640 (unsafe code) is ignored: the hosts call native APIs through unsafe code by design.
       - name: SonarScanner begin
         if: env.SONAR == '1'
         run: >
@@ -67,7 +68,10 @@ jobs:
           /d:sonar.token="$env:SONAR_TOKEN"
           /d:sonar.cs.vscoveragexml.reportsPaths="${{ github.workspace }}/coverage.xml"
           /d:sonar.coverage.exclusions="samples/**,tests/**,tools/**,templates/**,scripts/**,**/Program.cs"
-          /d:sonar.exclusions="artifacts/**,docs/**,**/*.g.cs"
+          /d:sonar.exclusions="artifacts/**,docs/**,tests/**,**/*.g.cs"
+          /d:sonar.issue.ignore.multicriteria="unsafe"
+          /d:sonar.issue.ignore.multicriteria.unsafe.ruleKey="csharpsquid:S6640"
+          /d:sonar.issue.ignore.multicriteria.unsafe.resourceKey="**/*"
 
       - name: Build
         run: dotnet build Helix.slnx -c Debug --nologo
