@@ -10,9 +10,13 @@
     <!-- The other OS's build folders are not sources either. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
   </PropertyGroup>
-  <!-- One checkout builds on Windows and, through WSL or a share, on Linux: each OS restores and builds into its own folders. -->
+  <!-- One checkout builds on Windows and, through WSL or a share, on Linux and macOS: each OS restores and builds into its own folders. -->
   <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
     <BaseIntermediateOutputPath>obj/linux/</BaseIntermediateOutputPath>
     <BaseOutputPath>bin/linux/</BaseOutputPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <BaseIntermediateOutputPath>obj/macos/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/macos/</BaseOutputPath>
   </PropertyGroup>
 </Project>

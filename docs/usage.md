@@ -30,6 +30,11 @@ Linux (see [Linux](#linux)):
 - x64, with GTK 4.10 or later and the WebKitGTK 6.0 API (WebKitGTK 2.40 or later): Ubuntu 24.04 and later, Debian 13, Fedora 39 and later. These are the newest versions any function Helix calls needs, by the GObject Introspection data. Users of your app need the runtime packages, `libgtk-4-1` and `libwebkitgtk-6.0-4` on Debian and Ubuntu.
 - The .NET 10 SDK, and for Native AOT publishing `clang` and `zlib1g-dev`.
 
+macOS (see [macOS](#macos)):
+
+- macOS 14 or later. AppKit and WebKit come with the system, so users of your app need nothing else. Tested on x64; Apple silicon (arm64) builds but is untested.
+- The .NET 10 SDK, and for Native AOT publishing the Xcode Command Line Tools (`xcode-select --install`); the full Xcode app is not needed.
+
 ### Create an app
 
 The library's package is `Helix.UI`. It is not on nuget.org yet: build the packages from a clone and install the templates:
@@ -90,6 +95,14 @@ dotnet publish MyApp -c Release -r linux-x64
 ```
 
 The executable (about 1.9 MB for the template app) is all you ship; GTK and WebKitGTK come from the distribution. A missing GTK or WebKitGTK throws `BrowserEngineNotFoundException`, the base class of `WebView2RuntimeNotFoundException`, so one `catch` covers both. The binary needs the glibc of the machine that built it or a newer one, so publish on the oldest distribution you support.
+
+On macOS, publish on a Mac, for its architecture or the other one:
+
+```bash
+dotnet publish MyApp -c Release -r osx-x64      # or osx-arm64
+```
+
+The executable (about 1.8 MB for the template app) is all you ship; it runs from a terminal or from a folder as it is. Wrap it in an `.app` bundle with an `Info.plist` (a `CFBundleIdentifier` above all) to give it a Dock name and icon of its own and full notifications, and sign and notarize it for distribution, as any Mac app.
 
 ## Razor and composition
 
@@ -206,7 +219,7 @@ window.On("open", async (e, token) => await OpenAsync(e["id"], token));
 | `.self` | Only when the event starts on this element, not a child |
 | `.debounce[.ms]` | Waits until events stop for ms (default 250) |
 | `.throttle[.ms]` | At most once per ms; the last event of a burst still runs |
-| `.ctrl` `.shift` `.alt` `.meta` | Requires that modifier key |
+| `.ctrl` `.shift` `.alt` `.meta` | Requires that modifier key; on macOS `.ctrl` is ⌘ and `.meta` is ⌃ |
 | Key names | Keyboard events only: `.enter`, `.escape`/`.esc`, `.space`, `.tab`, `.up`, `.down`, `.left`, `.right`, `.delete`, or a character such as `.k` |
 
 **Dropping files.** An element with `on:drop` accepts files dragged from the file manager or other apps. `e.Files` holds their full paths. While something is dragged over the element it has a `data-dragover` attribute, for styling. The zone takes copy when the source allows it, otherwise move or link. Elsewhere on the page the cursor shows that nothing can be dropped, and a drop there does nothing.
@@ -405,15 +418,15 @@ window.On("rowMenu", async (e, token) =>
 | Menus | `ShowMenuAsync(items)` at the mouse pointer: `MenuItem(id, text)` with `Enabled`, `Checked`, `Items` (submenu), `Shortcut` (shown right-aligned), `MenuItem.Separator`. Returns the chosen id or `null`. `Menu` sets the menu bar of a `SystemFrame` window; `MenuItemClicked` reports its choices, including shortcuts. Tests: `session.ChooseMenuItem(id)`. |
 | Notifications | `ShowNotification(new Notification(title, text) { ... })`, `UpdateNotification(tag, progress)`, `RemoveNotification(tag)`, `ClearNotifications()`, `NotificationActivated`; `Notifications.Unregister(appId)` in an uninstaller. See below. |
 | Tray | `AddTrayIcon(tooltip)`: `Icon` (the bytes of an .ico file, such as a status or an animation frame; `null` shows the window's icon; the image nearest the small-icon size is used), `Menu`, `Click`, `MenuItemClicked`, `ShowNotification(title, text)` (a simple balloon, shown as a toast on Windows 10 and 11), `NotificationClicked`, `Dispose()`. |
-| Hotkeys | `using var key = window.AddHotKey("ctrl+alt+space", () => window.Activate());` registers a system-wide key combination, written as in helix-probe's `press`: `ctrl`, `alt`, `shift` or `meta`, then a letter, digit, `F1`–`F24`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown` or an arrow key (`ArrowUp`...). Case does not matter. The handler runs on the UI thread even while another app has focus. Holding the keys runs it once. If another app or window already holds the combination, `AddHotKey` throws `InvalidOperationException`; called before `Run` or from another thread, it reports that through `UnhandledException` instead. `Dispose()` unregisters it, and closing the window does too. On Linux hotkeys need X11; under Wayland `AddHotKey` throws. |
+| Hotkeys | `using var key = window.AddHotKey("ctrl+alt+space", () => window.Activate());` registers a system-wide key combination, written as in helix-probe's `press`: `ctrl`, `alt`, `shift` or `meta`, then a letter, digit, `F1`–`F24`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown` or an arrow key (`ArrowUp`...). Case does not matter. The handler runs on the UI thread even while another app has focus. Holding the keys runs it once. If another app or window already holds the combination, `AddHotKey` throws `InvalidOperationException`; called before `Run` or from another thread, it reports that through `UnhandledException` instead. `Dispose()` unregisters it, and closing the window does too. On Linux hotkeys need X11; under Wayland `AddHotKey` throws. On macOS `ctrl` is ⌘ Command and `meta` is ⌃ Control. |
 | Taskbar | `SetProgress(0.4)`, `SetProgress(null)`, `ProgressState.Paused`/`Error`/`Indeterminate`. `SetBadge(3)` shows a number as a round badge in the accent colour (above 99 it shows `99+`); `SetBadge(0)` or `SetBadge(null)` clears it. `SetBadge("warn.ico", "Sync failed")` shows your own icon; the text is what screen readers announce. Owned windows have no taskbar button, so `SetBadge` throws there. Windows 10 hides badges while "Use small taskbar buttons" is on. `Flash()` flashes the taskbar button and title bar until the user switches to the window. |
 | One instance | `if (!SingleInstance.Claim(args: args)) return;` at startup. Later launches pass their arguments to the first instance's `SecondInstance` event, after its window is brought forward. |
 | Links into the app | `Shell.RegisterProtocol("myapp")` makes `myapp:...` links (from a browser, an email or `Shell.Open`) start the executable with the link as its only argument; with `SingleInstance.Claim(args: args)`, a link opened while the app runs arrives in `SecondInstance` instead. Per user, no administrator rights; registering again updates the path. `Shell.UnregisterProtocol("myapp")` in an uninstaller. Validate the link like any other input. |
 | Start at sign-in | `Startup.Enabled` (get and set, for a settings checkbox) adds or removes the executable in the current user's `Run` key; it reads false after the user disabled the app in Task Manager or the executable moved, and setting it true undoes that. `Startup.Enable("--minimized")` adds arguments; setting `Enabled = true` later keeps them. |
-| Theme | `SystemTheme.Current` (`IsDark`, `Name`, `AccentColor`, `HighContrast`), readable in views. `<html>` gets `data-system-theme`, `data-high-contrast` and `--system-accent`. Changes re-render the page and raise `ThemeChanged`. CSS `prefers-color-scheme` also follows Windows. |
+| Theme | `SystemTheme.Current` (`IsDark`, `Name`, `AccentColor`, `HighContrast`), readable in views. `<html>` gets `data-system-theme`, `data-high-contrast` and `--system-accent`, and `data-platform` (`windows`, `linux` or `macos`) for platform-specific CSS. Changes re-render the page and raise `ThemeChanged`. CSS `prefers-color-scheme` also follows Windows. |
 | Printing | `ShowPrintDialogAsync()` opens the print preview, as Ctrl+P does in a browser (`system: true`: the Windows dialog, no preview); it completes once the dialog is open. `PrintAsync(options)` prints without a dialog, to `PrintOptions.Printer` or the default printer, and throws when the printer is not available. `PrintToPdfAsync(path, options)` writes a PDF. `PrintOptions`: `Landscape`, `Backgrounds`, `HeaderAndFooter` (title, date and page numbers), `Pages` (`"1-3, 5"`), `Printer`, `Copies`. The page's own `window.print()` opens the same preview and blocks its script until it closes. Style printed output with `@media print`. |
 | Find in page | `await FindAsync("text")` highlights the matches, selects the first and returns their number, as Ctrl+F does in a browser (Helix leaves Ctrl+F to the app); each call starts again from the top. `FindNext()`, `FindPrevious()` (both wrap around) and `StopFind()`. `FindOptions`: `CaseSensitive`, `WholeWord`, `ShowFindBar` (default true: the browser's find bar with its counter and buttons; false for your own search box). `FindChanged` reports `FindStatus(Match, Count)` (Match is 1-based, 0 for none) and renders after the handler. The count does not follow later renders: search again after the page changes. Needs a recent WebView2 Runtime (`NotSupportedException` otherwise). |
-| Power and session | `PowerChanged` (`PowerChange.Suspend`, `Resume`, `AcPower`, `Battery`; each raised once), `SessionChanged` (`SessionChange.Lock`, `Unlock`), `SessionEnding` (`SessionEndReason.Logoff`, `Shutdown`, `CloseApp`: see below). `Desktop.IdleTime` (since the last keyboard, mouse or touch input), `Desktop.OnBattery`, `Desktop.WindowSystem` (`Windows`, or on Linux `X11` or `Wayland`). Sync after `Resume`; network connections may still be coming back. `using var awake = Desktop.PreventSleep("Downloading updates")` keeps the computer from sleeping while idle until disposed (`keepDisplayOn: true` keeps the screen on too); closing the lid or Start > Sleep still sleeps. |
+| Power and session | `PowerChanged` (`PowerChange.Suspend`, `Resume`, `AcPower`, `Battery`; each raised once), `SessionChanged` (`SessionChange.Lock`, `Unlock`), `SessionEnding` (`SessionEndReason.Logoff`, `Shutdown`, `CloseApp`: see below). `Desktop.IdleTime` (since the last keyboard, mouse or touch input), `Desktop.OnBattery`, `Desktop.WindowSystem` (`Windows`, `MacOS`, or on Linux `X11` or `Wayland`). Sync after `Resume`; network connections may still be coming back. `using var awake = Desktop.PreventSleep("Downloading updates")` keeps the computer from sleeping while idle until disposed (`keepDisplayOn: true` keeps the screen on too); closing the lid or Start > Sleep still sleeps. |
 | Shell | `Shell.Open(urlOrPath)`, `Shell.ShowInFolder(path)`, `Shell.MoveToTrash(path)` (a file or folder, without asking; throws `IOException` and leaves it in place when the system would delete it permanently, as on a drive without a Recycle Bin). |
 | Clipboard | `Clipboard.GetText()`/`SetText(text)`, `GetFiles()`/`SetFiles(paths)` (as file managers copy and paste them), `GetImage()`/`SetImage(pngBytes)` (PNG; bitmaps that other apps copy are converted, and `SetImage` also puts a bitmap for apps that do not read PNG), `GetHtml()`/`SetHtml(html, text)` (an HTML fragment, with plain text for apps that paste only text). Each `Set` method replaces the clipboard's contents; `Get` methods return null when that kind of content is not there. Callable from any thread. |
 
@@ -444,7 +457,7 @@ At logoff and shutdown, and when an installer closes the app through the Restart
 
 In a console app (for example one started with `dotnet run`), Ctrl+C or Ctrl+Break closes the app's top-level windows properly: `Closing` runs and WebView2 shuts down cleanly. A second Ctrl+C ends the process.
 
-Keyboard shortcuts need no API: put `on:keydown.ctrl.k="palette"` on `<body>`.
+Keyboard shortcuts need no API: put `on:keydown.ctrl.k="palette"` on `<body>`. On macOS `.ctrl` is ⌘, as in menus. To show a shortcut, write it with `Desktop.KeyLabel("ctrl+k")`: Ctrl+K on Windows and Linux, ⌘K on macOS. A lone modifier works too, as in `@Desktop.KeyLabel("ctrl")-click`.
 
 `--window-client-width` and `--window-client-height` on `<html>` give the native client size in CSS pixels, including fractional pixels at high DPI. Use `body { width: var(--window-client-width, 100%); height: var(--window-client-height, 100vh); }` for a window frame: Chromium can round its viewport beyond the native clipping edge. These variables update during resize and survive page renders; they are also available in `StaticWindow`.
 
@@ -479,7 +492,7 @@ Agents and people check an app the same way. `dotnet new helix` also writes an `
 
 Helix's build targets enable this in Debug builds only: they turn on the startup hooks that `PublishAot` turns off and `dotnet watch` needs. Published apps contain none of it. `<HelixHotReload>false</HelixHotReload>` turns it off.
 
-`RemoteDebuggingPort`, or `HELIX_DEBUG_PORT`, opens the Chrome DevTools Protocol for external tools (on Linux, the subset `helix-probe` uses). The app then uses a separate `WebView2-Debug` (`WebKit-Debug`) profile, so it can run beside a normal instance and probe runs don't touch the user's data. Never ship it enabled, because any local process could then control the page.
+`RemoteDebuggingPort`, or `HELIX_DEBUG_PORT`, opens the Chrome DevTools Protocol for external tools (on Linux and macOS, the subset `helix-probe` uses). The app then uses a separate `WebView2-Debug` (`WebKit-Debug`) profile, so it can run beside a normal instance and probe runs don't touch the user's data. Never ship it enabled, because any local process could then control the page.
 
 **Tracing.** To find out what is slow, subscribe to `Trace`. Each action and binding invocation, render and effects application is one `HelixTraceEntry`, raised on the UI thread:
 
@@ -511,7 +524,7 @@ dotnet helix-probe out/MyApp.exe fill "#name" Ada press Enter wait "document.que
 
 The steps are `eval`, `wait EXPR JSON`, `click`, `rightclick`, `dblclick`, `type`, `fill`, `press` (`Enter`, `Escape`, `ctrl+k`), `screenshot`, `sleep`, `console`, `diagnostics` (wiring mistakes the page and app found), `tracestart` and `trace` (the timings since `tracestart`, one JSON object per line, the latest 500; durations in milliseconds; the page's `helix.startTrace()` and `helix.trace()`). Any failure prints `FAIL` with the page's console output and exits with 1. The same `HelixProbe` class can be used from C# tests.
 
-If the WebView2 Runtime is missing, `Run` throws `WebView2RuntimeNotFoundException` with the download link; on Linux, a missing GTK 4 or WebKitGTK 6.0 throws its base class, `BrowserEngineNotFoundException`. On Linux the executable is `out/MyApp`.
+If the WebView2 Runtime is missing, `Run` throws `WebView2RuntimeNotFoundException` with the download link; on Linux, a missing GTK 4 or WebKitGTK 6.0 throws its base class, `BrowserEngineNotFoundException`. On Linux and macOS the executable is `out/MyApp`.
 
 ## Linux
 
@@ -536,9 +549,34 @@ The Linux host is a GTK 4 window with a WebKitGTK 6.0 web view, written like the
 
 `scripts/linux/window-tests.sh` runs the window tests on a private Xvfb display, which is X11; with `openbox` installed, the X11 checks start it for the requests that need a window manager. `scripts/linux/check.sh` runs all Linux checks.
 
+## macOS
+
+The macOS host is an AppKit window with a WKWebView, written like the others: C# calling the Objective-C runtime through `LibraryImport` and typed function pointers to `objc_msgSend`, with the delegate classes it needs defined at run time. No Objective-C or Swift code, no bundle and no Xcode project are involved. Views, bindings, events, actions, regions, virtual lists, signals, hooks, effects, tracing, diagnostics, debug mode and hot reload work unchanged. The differences:
+
+- **Page origin.** As on Linux, the page is served from `helix://app/`, a secure context; use relative URLs and `DesktopWindow.Origin`.
+- **Keys.** Combinations are written for Windows and mean what Mac apps use there: in menu shortcuts and hotkeys `ctrl` is ⌘ Command, `alt` is ⌥ Option, `shift` is ⇧ and `meta` is ⌃ Control, so `ctrl+s` is ⌘S. The page's `.ctrl` and `.meta` filters and `HelixEvent.Ctrl` and `Meta` follow the same rule (`.ctrl` is ⌘, `.meta` is ⌃), so `on:keydown.ctrl.s` is ⌘S; DOM events in your own scripts keep the browser's `ctrlKey` and `metaKey`. `Desktop.KeyLabel("ctrl+shift+p")` writes ⇧⌘P for hints in the page.
+- **Window frame.** A custom-frame window is a titled window whose content fills the title bar, with the title hidden, so the page draws its own title bar as on Windows, but the window keeps its traffic-light buttons, its rounded corners, shadow and resize edges. Helix centres the buttons on the page's title bar (the drag area under their top-left place) and indents them as far from its left edge as from its top; `<html>` gets `--window-controls-left`, the room they take in CSS pixels, so the title bar can pad its left by that and hide its own caption buttons with `[data-platform="macos"] .caption-controls { display: none; }`. The samples and the template do this. Drag areas work as on Linux (`app-region` declarations or `data-window-drag`): pressing there moves the window through AppKit, a double-click zooms it and a right-click opens the window menu. `SystemFrame = true` shows the standard title bar.
+- **Window placement.** `Bounds` and `SetBounds` use top-left screen coordinates, with Y measured down from the top of the main screen, and include the title bar. `Center` centres in the visible frame (without the menu bar and the Dock). `Maximize` zooms the window to the visible frame; full screen counts as maximized too. `Topmost` uses the floating window level. `Flash` bounces the Dock icon once.
+- **Menu bar.** Mac apps have one menu bar at the top of the screen: it shows the menus of the key window (or the window last brought to the front), between the application menu (About, Hide, Quit) and the Edit and Window menus, which provide copy and paste and window commands in the page. ⌘Q asks every window to close, which raises their closing events as a logoff would; a window that cancels keeps the app running.
+- **Dock.** `SetBadge(count)` labels the Dock icon (icon badges are not shown); `SetProgress` draws a bar over the Dock icon, graphite for `Paused` and `Error`. An unbundled executable shows the generic executable icon, `IconPath` (an `.ico` or `.png`) replaces it while the app runs.
+- **Tray icons** are status items in the menu bar, with the app's icon or the one given, and their menu on a click.
+- **Global hotkeys** are Carbon hotkeys, which need no permission; keys another app holds exclusively are refused.
+- **Notifications.** In an app bundle with a bundle identifier they go through the User Notifications framework, with buttons, a reply field and activation when clicked; the first one asks the user for permission. A plain executable, which that framework refuses, shows the title and text through AppleScript, without buttons or clicks. Progress shows in the text as on Linux.
+- **Dialogs and menus** are AppKit's: `NSAlert`, `NSOpenPanel` and `NSSavePanel`, and popup menus at the pointer. File inputs open the same panel, and `e.Files` holds full paths as elsewhere.
+- **Find in page** has no find bar: matches are highlighted and counted.
+- **Printing** uses the system print dialog, which has Save as PDF; `PrintToPdfAsync` writes the PDF without a dialog.
+- **Start at sign-in** is a launch agent in `~/Library/LaunchAgents`. **URL schemes** are handled by a small applet that Helix builds in `~/Applications/Helix Handlers` with `osacompile` and signs ad hoc, since macOS routes URLs to bundles only; it starts the app with the URL as its argument. **Single instance** forwards later launches over a local message port. **Power and session events** come from the workspace and screen lock notifications and the power sources; `PreventSleep` takes a power management assertion. `Shell.MoveToTrash` uses the Finder's trash.
+- **Clipboard** is the general pasteboard: text, HTML, files and PNG images (TIFF images are converted).
+- **Rendering while covered.** A window behind other windows or the lock screen keeps rendering, as on Windows and Linux, so timers, signals and animation frames keep running.
+- **Virtual machines without a Metal GPU** (such as VMware's display adapter): WebKit cannot draw a CSS `filter` that changes after the page is drawn, so an element whose `filter` changes, for example `button:hover { filter: brightness(1.1) }`, disappears while hovered. A plain WKWebView without Helix does the same there. For hover and press feedback, change the background or use an inset `box-shadow` overlay instead, as the Showcase sample does.
+- **Automation.** `RemoteDebuggingPort` and `HELIX_DEBUG_PORT` open the same small DevTools Protocol server as on Linux; input arrives as synthesized AppKit events, so it reaches the page as real clicks and keys without Accessibility permissions. The protocol's Ctrl modifier is ⌘ and its Meta is ⌃, so `helix-probe press ctrl+k` presses the same shortcut as on Windows. `<HelixAutomation>false</HelixAutomation>` leaves it out.
+- **Profile.** The web data (storage, cookies, caches) lives in a WebKit data store of its own per app ID; the profile folder holds the app's other data.
+
+`scripts/macos/window-tests.sh` runs the window tests in the logged-in user's session (also over ssh, and behind the lock screen); checks that would need Accessibility permission to post input to other apps report SKIP. `scripts/macos/check.sh` runs all macOS checks.
+
 ## Limitations
 
-- Packaging targets **Windows x64** and **Linux x64**. Linux ARM64 is untested.
+- Packaging targets **Windows x64**, **Linux x64** and **macOS x64**. Linux ARM64 and macOS on Apple silicon are untested.
 - One blocking `Run` call runs a UI thread's windows: its own, any number of top-level windows opened with `Open()`, and owned windows.
 - The reconciler is small, not a full virtual DOM: custom elements with internal state may need more work.
 - Full screen reader and high-contrast audits have not been done.

@@ -60,7 +60,7 @@ public static class Notifications
     /// <see cref="WindowOptions.AppId"/> the app uses.</summary>
     public static void Unregister(string? appId = null)
     {
-        if (!OperatingSystem.IsLinux()) ToastNative.Unregister(appId); // Linux registers nothing for notifications.
+        if (OperatingSystem.IsWindows()) ToastNative.Unregister(appId); // Linux and macOS register nothing for notifications.
     }
 }
 

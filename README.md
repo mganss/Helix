@@ -8,10 +8,11 @@
 [![net10.0](https://img.shields.io/badge/net-10.0-brightgreen.svg)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-blue.svg)](docs/usage.md#requirements)
 [![Linux x64](https://img.shields.io/badge/Linux-x64-blue.svg)](docs/usage.md#linux)
+[![macOS x64](https://img.shields.io/badge/macOS-x64-blue.svg)](docs/usage.md#macos)
 [![Native AOT](https://img.shields.io/badge/Native%20AOT-yes-brightgreen.svg)](#features)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A lightweight desktop UI library for .NET 10 on Windows and Linux. Write the UI as compiled Razor views (`.cshtml`) and plain HTML and CSS, keep the state and logic in C#, and ship a single Native AOT executable of a few MB that shows it in a WebView2 window on Windows or a GTK and WebKitGTK window on Linux. A minimal app is 1 MB on Windows and 1.5 MB on Linux, and the workbench sample app shown below is 1.6 MB and 2 MB. 
+A lightweight desktop UI library for .NET 10 on Windows, Linux and macOS. Write the UI as compiled Razor views (`.cshtml`) and plain HTML and CSS, keep the state and logic in C#, and ship a single Native AOT executable of a few MB that shows it in a WebView2 window on Windows, a GTK and WebKitGTK window on Linux, or an AppKit and WKWebView window on macOS. A minimal app is 1 MB on Windows and 1.5 MB on Linux and macOS, and the workbench sample app shown below is 1.6 MB, 2 MB and 1.9 MB. 
 
 The window hosts are written in C# with `LibraryImport` and, for WebView2, raw COM vtable calls: no C++, no reflection, no runtime-generated marshalling. HTML attributes call C# handlers directly, so most apps need no JavaScript at all. Helix adds no HTML, CSS or theme of its own; your views own every element.
 
@@ -27,7 +28,7 @@ Helix is designed to be easy for coding agents as well as people: the API is sma
 
 * Compiled Razor views with layouts and typed composition, no ASP.NET Core server or Blazor runtime
 * Two-way binding of inputs, checkboxes, selects and sliders to C# with `Bind`
-* `on:click`, `on:keydown.ctrl.k`, `on:input.debounce.200` and other events call C# handlers, with values from `data-value-*`
+* `on:click`, `on:keydown.ctrl.k`, `on:input.debounce.200` and other events call C# handlers, with values from `data-value-*`; `ctrl` is ⌘ on macOS, and `Desktop.KeyLabel("ctrl+k")` writes shortcut hints the platform's way (Ctrl+K, ⌘K)
 * Async actions that run in order, with cancellation, progress renders, "ignore while running" and "latest wins" modes
 * `window.InvokeAsync` to update state on the UI thread from background work and render the result
 * Hooks for the rare part of a page that needs script (a canvas, a 60 fps drag)
@@ -41,6 +42,7 @@ Helix is designed to be easy for coding agents as well as people: the API is sma
 ### Window
 
 * Custom title bar drawn by the page with native snap, resize and system menu, or a Windows-drawn frame with a native menu bar
+* On macOS the custom title bar keeps the system's window buttons, which Helix places on it; `data-platform` on `<html>` and `--window-controls-left` let the page make room
 * Dark mode, accent color and high contrast from Windows, Mica and Acrylic backdrops
 * More windows: top-level, owned and modal, with saved window placement
 
@@ -105,7 +107,7 @@ window.On("greet", _ => state.Greeting = $"Hello, {state.Name}.");   // the page
 window.Run();
 ```
 
-`dotnet publish MyApp -c Release -r win-x64` produces the Native AOT executable; ship `WebView2Loader.dll` beside it. On Linux, `dotnet publish MyApp -c Release -r linux-x64` produces one executable that uses the system's GTK 4 and WebKitGTK 6.0; [Linux](docs/usage.md#linux) lists what differs there.
+`dotnet publish MyApp -c Release -r win-x64` produces the Native AOT executable; ship `WebView2Loader.dll` beside it. On Linux, `dotnet publish MyApp -c Release -r linux-x64` produces one executable that uses the system's GTK 4 and WebKitGTK 6.0; [Linux](docs/usage.md#linux) lists what differs there. On a Mac, `dotnet publish MyApp -c Release -r osx-x64` (or `osx-arm64`) produces one executable that uses the system's AppKit and WebKit; see [macOS](docs/usage.md#macos).
 
 ## Documentation
 
@@ -128,7 +130,7 @@ dotnet run --project tests/Helix.Tests
 ./scripts/publish.ps1
 ```
 
-On Linux (or in WSL), `scripts/linux/check.sh` builds, runs the managed checks and the window tests on a private Xvfb display, and publishes the samples.
+On Linux (or in WSL), `scripts/linux/check.sh` builds, runs the managed checks and the window tests on a private Xvfb display, and publishes the samples. On macOS, `scripts/macos/check.sh` does the same in the logged-in user's session.
 
 `publish.ps1` publishes the samples with Native AOT into `artifacts` and writes `artifacts/size-report.json`. [AGENTS.md](AGENTS.md) describes the repository layout, the full set of checks and the conventions for changes.
 

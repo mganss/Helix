@@ -6,7 +6,7 @@ namespace Helix;
 
 /// <summary>Ctrl+C, Ctrl+Break or closing the console of a console-subsystem app (such as one started with <c>dotnet run</c>)
 /// closes the app's top-level windows properly: <see cref="DesktopWindow.Closing"/> runs and they shut down cleanly. A second
-/// Ctrl+C ends the process as usual. On Linux the same holds for SIGINT, SIGTERM and SIGHUP.</summary>
+/// Ctrl+C ends the process as usual. On Linux and macOS the same holds for SIGINT, SIGTERM and SIGHUP.</summary>
 internal static unsafe class ConsoleClose
 {
     private static DesktopWindow? window;
@@ -17,7 +17,7 @@ internal static unsafe class ConsoleClose
     {
         if (Interlocked.CompareExchange(ref window, main, null) is not null) return;
         requests = 0;
-        if (OperatingSystem.IsLinux())
+        if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
             signals = [PosixSignalRegistration.Create(PosixSignal.SIGINT, Signal), PosixSignalRegistration.Create(PosixSignal.SIGTERM, Signal),
                 PosixSignalRegistration.Create(PosixSignal.SIGHUP, Signal)];
         else SetConsoleCtrlHandler(&Handle, 1);

@@ -3,7 +3,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsAotCompatible>true</IsAotCompatible>
     <PackageId>Helix.UI</PackageId>
-    <Description>Reflection-free Razor views and a desktop host: WebView2 on Windows, GTK and WebKitGTK on Linux.</Description>
+    <Description>Reflection-free Razor views and a desktop host: WebView2 on Windows, GTK and WebKitGTK on Linux, AppKit and WKWebView on macOS.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>

@@ -52,7 +52,7 @@ Check(text == "true", "A string binding must accept a checkbox's boolean value."
 Check(flag == true, "A bool binding must receive the checkbox state.");
 Check(renders >= 1 && renders <= 2, "Binds render, and back-to-back renders coalesce.");
 Check(reported.Count == 1 && reported[0] is HelixScriptException { ScriptStack: "at x" }, "Unbound fields are ignored; page errors are reported once.");
-var profile = OperatingSystem.IsLinux() ? "WebKit" : "WebView2";
+var profile = OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() ? "WebKit" : "WebView2";
 Check(new WindowOptions { AppId = "a:b/c" }.ResolveUserDataDirectory().EndsWith(Path.Combine("a_b_c", profile), StringComparison.Ordinal), "AppId must be made a valid folder name.");
 Check(new WindowOptions { Title = "x:y" }.ResolveUserDataDirectory() == new WindowOptions().ResolveUserDataDirectory(), "The profile folder must not depend on the title.");
 Check(new WindowOptions { AppId = "p", RemoteDebuggingPort = 9333 }.ResolveUserDataDirectory().EndsWith(Path.Combine("p", profile + "-Debug"), StringComparison.Ordinal)
@@ -587,6 +587,17 @@ Check(DesktopWindow.ParseHotKey("ctrl+ArrowDown") == (0x4002u, 40u) && DesktopWi
 foreach (var bad in new[] { "", "ctrl+", "hyper+k", "ctrl+F25", "ctrl+F0", "ctrl+kk" })
 {
     try { DesktopWindow.ParseHotKey(bad); throw new Exception($"Hotkey '{bad}' was accepted."); }
+    catch (ArgumentException) { checks++; }
+}
+if (OperatingSystem.IsMacOS())
+    Check(Desktop.KeyLabel("ctrl+shift+p") == "⇧⌘P" && Desktop.KeyLabel("meta+alt+enter") == "⌃⌥↩" && Desktop.KeyLabel("ctrl") == "⌘"
+        && Desktop.KeyLabel("F12") == "F12" && Desktop.KeyLabel("ctrl+arrowleft") == "⌘←", "On macOS keys must read as Mac menus write them, ctrl as ⌘.");
+else
+    Check(Desktop.KeyLabel("ctrl+shift+p") == "Ctrl+Shift+P" && Desktop.KeyLabel("Ctrl") == "Ctrl" && Desktop.KeyLabel("alt+F4") == "Alt+F4",
+        "Keys must read as the menus write them, and a lone modifier by its name.");
+foreach (var bad in new[] { "", "ctrl+", "hyper" })
+{
+    try { Desktop.KeyLabel(bad); throw new Exception($"Key label '{bad}' was accepted."); }
     catch (ArgumentException) { checks++; }
 }
 Check(ShellNative.BadgeText(7) == "7" && ShellNative.BadgeText(99) == "99" && ShellNative.BadgeText(100) == "99+", "Badges above 99 must read 99+.");

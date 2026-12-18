@@ -36,6 +36,11 @@ kbd { font: 10px 'Segoe UI', sans-serif; color: #9aa5b2; background: #ffffff05; 
 [data-window-state="maximized"] .caption-controls .maximize-icon { display: none; }
 [data-window-state="maximized"] .caption-controls .restore-icon { display: inline; }
 .caption-controls .close-window:hover { background: #c42b3b; color: white; }
+/* macOS keeps its own window buttons on the left of the title bar and draws the window's edge: the page leaves room for the
+   buttons and drops its own buttons and border. */
+[data-platform="macos"] .titlebar { padding-left: max(15px, var(--window-controls-left, 0px)); padding-right: 10px; }
+[data-platform="macos"] .caption-controls { display: none; }
+[data-platform="macos"] body { border: 0; }
 .workbench { flex: 1; min-height: 0; display: grid; grid-template-columns: 51px 220px minmax(0, 1fr) 270px; grid-template-rows: minmax(0, 1fr); border-top: 1px solid var(--line); }
 .workbench.sidebar-off { grid-template-columns: 51px minmax(0, 1fr) 270px; }
 .workbench.notes-off { grid-template-columns: 51px 220px minmax(0, 1fr); }

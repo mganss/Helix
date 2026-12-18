@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Helix.Interop;
 using Helix.Interop.Linux;
+using Helix.Interop.Mac;
 
 namespace Helix;
 
@@ -9,7 +10,7 @@ internal static unsafe class Native
     /// <summary>Throws on a platform without a window host.</summary>
     internal static void ThrowIfUnsupported()
     {
-        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("Helix windows run on Windows and Linux.");
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS()) throw new PlatformNotSupportedException("Helix windows run on Windows, Linux and macOS.");
     }
     // The checks are folded per target OS when compiled ahead of time, so each executable keeps only its own host.
     internal static nint Create(string title, string html, string script, WindowOptions options,
@@ -32,6 +33,16 @@ internal static unsafe class Native
                 IconPath = options.IconPath,
             };
         }
+        else if (OperatingSystem.IsMacOS())
+            host = new CocoaHost(html, script, assets, options.ResolveUserDataDirectory(), options.MinimumWidth, options.MinimumHeight,
+                options.ResolveDevTools(), message, dispatch, state)
+            {
+                Resizable = options.Resizable,
+                SystemFrame = options.SystemFrame,
+                DebuggingPort = options.ResolveDebuggingPort(),
+                StartHidden = !options.ShowOnStart,
+                IconPath = options.IconPath,
+            };
         else
             host = new WindowsHost(html, script, assets, options.ResolveUserDataDirectory(),
                 options.MinimumWidth, options.MinimumHeight, options.ResolveDevTools(), options.IconPath, message, dispatch, state)

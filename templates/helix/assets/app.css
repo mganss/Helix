@@ -13,6 +13,11 @@ body.system-frame { border: 0; }
 .caption-controls button { border: 0; border-radius: 0; width: 48px; padding: 0; background: transparent; color: #c6d1df; font: 17px 'Segoe UI Symbol', sans-serif; }
 .caption-controls button:hover { background: #303b4a; }
 .caption-controls .close:hover { background: #c42b3b; color: white; }
+/* macOS keeps its own window buttons on the left of the title bar and draws the window's edge: the page leaves room for the
+   buttons and drops its own buttons and border. */
+[data-platform="macos"] .titlebar { padding-left: max(18px, var(--window-controls-left, 0px)); }
+[data-platform="macos"] .caption-controls { display: none; }
+[data-platform="macos"] body { border: 0; }
 main { max-width: 620px; margin: 70px auto; padding: 0 28px; }
 .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .14em; color: #79c5af; }
 h1 { font-size: 48px; font-weight: 550; letter-spacing: -.04em; margin: 14px 0; }

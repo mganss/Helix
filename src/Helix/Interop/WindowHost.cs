@@ -33,7 +33,12 @@ internal abstract class WindowHost : IDisposable
 
     // Work that must run after the current message or callback is handled, such as cleaning up a destroyed secondary window.
     [ThreadStatic] private static List<Action>? deferred;
-    internal static void Defer(Action action) => (deferred ??= []).Add(action);
+    internal static void Defer(Action action)
+    {
+        // AppKit delivers WebKit callbacks through run loop sources, not events, so the loop may not come round: drain from the queue.
+        if (OperatingSystem.IsMacOS() && deferred is not { Count: > 0 }) Mac.CocoaHost.Later(static () => { });
+        (deferred ??= []).Add(action);
+    }
     internal static void RunDeferred()
     {
         while (deferred is { Count: > 0 } list)

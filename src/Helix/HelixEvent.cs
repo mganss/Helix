@@ -67,9 +67,12 @@ public sealed class HelixEvent
     public string? Hook { get; }
     public string? Key { get; }
     public string? Code { get; }
+    /// <summary>Ctrl was held; on macOS ⌘ (Command), as in menus, hotkeys and the page's <c>.ctrl</c> filter.</summary>
     public bool Ctrl { get; }
     public bool Shift { get; }
+    /// <summary>Alt was held; on macOS ⌥ (Option).</summary>
     public bool Alt { get; }
+    /// <summary>The Windows key (Super on Linux) was held; on macOS ⌃ (Control).</summary>
     public bool Meta { get; }
     public int Button { get; }
     /// <summary>Pointer position in CSS pixels, relative to the page and to the screen.</summary>

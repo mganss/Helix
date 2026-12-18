@@ -150,7 +150,11 @@
   });
   // Declarative events: on:<event>[.modifiers]="action". Delegated from the document, so they survive re-renders.
   // Modifiers: stop, prevent, self, debounce[.ms], throttle[.ms], ctrl, shift, alt, meta, and key names for key events.
+  // On macOS ctrl is ⌘ (Command) and meta is ⌃ (Control), as in menus and hotkeys: Mac apps put on Command the shortcuts
+  // Windows apps put on Ctrl.
   const flags = new Set(['stop', 'prevent', 'self', 'debounce', 'throttle', 'ctrl', 'shift', 'alt', 'meta']);
+  const mac = /^Mac/.test(navigator.platform);
+  const modifierKey = mac ? {ctrl: 'metaKey', shift: 'shiftKey', alt: 'altKey', meta: 'ctrlKey'} : {ctrl: 'ctrlKey', shift: 'shiftKey', alt: 'altKey', meta: 'metaKey'};
   const keyAliases = {esc: 'escape', space: ' ', up: 'arrowup', down: 'arrowdown', left: 'arrowleft', right: 'arrowright', del: 'delete'};
   const timers = new WeakMap();
   const values = el => {
@@ -163,14 +167,14 @@
   const describe = (e, el) => {
     const field = source(e, el);
     return {type: e.type === 'focusin' ? 'focus' : e.type === 'focusout' ? 'blur' : e.type,
-      key: e.key ?? null, code: e.code ?? null, ctrl: !!e.ctrlKey, shift: !!e.shiftKey, alt: !!e.altKey, meta: !!e.metaKey,
+      key: e.key ?? null, code: e.code ?? null, ctrl: !!e[modifierKey.ctrl], shift: !!e.shiftKey, alt: !!e.altKey, meta: !!e[modifierKey.meta],
       button: e.button ?? 0, clientX: e.clientX ?? 0, clientY: e.clientY ?? 0, screenX: e.screenX ?? 0, screenY: e.screenY ?? 0,
       value: field ? field.value : null, checked: field?.type === 'checkbox' || field?.type === 'radio' ? field.checked : null,
       open: 'open' in e.target ? !!e.target.open : null};
   };
   const matches = (e, el, modifiers) => {
     if (modifiers.includes('self') && e.target !== el) return false;
-    for (const flag of ['ctrl', 'shift', 'alt', 'meta']) if (modifiers.includes(flag) && !e[flag + 'Key']) return false;
+    for (const flag of ['ctrl', 'shift', 'alt', 'meta']) if (modifiers.includes(flag) && !e[modifierKey[flag]]) return false;
     if (!(e instanceof KeyboardEvent)) return true;
     const keys = modifiers.filter(m => !flags.has(m) && !/^\d+$/.test(m));
     return keys.length === 0 || keys.some(k => (keyAliases[k] ?? k) === e.key.toLowerCase());
@@ -492,6 +496,9 @@
   // Host-owned state on <html>, put back after every render because the page's markup does not carry it.
   const applyRoot = () => {
     const root = document.documentElement;
+    root.dataset.platform = mac ? 'macos' : /^Linux/.test(navigator.platform) ? 'linux' : 'windows';
+    // macOS keeps its window buttons in a custom frame, over the left of the page's title bar: the space they take.
+    if (windowState?.controls != null) root.style.setProperty('--window-controls-left', windowState.controls + 'px');
     if (clientSize) {
       root.style.setProperty('--window-client-width', (clientSize.width / devicePixelRatio) + 'px');
       root.style.setProperty('--window-client-height', (clientSize.height / devicePixelRatio) + 'px');
@@ -668,6 +675,7 @@
   adoptFields();
   mountHooks();
   setupVirtual();
+  applyRoot();
   window.addEventListener('load', () => { loaded = true; mountHooks(); });
   request('ready', '', null).then(info => {
     bound = new Set(info.bindings);

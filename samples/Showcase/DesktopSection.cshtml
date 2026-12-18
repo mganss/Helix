@@ -52,12 +52,12 @@
         <div class="row">
             @if (State.HasHotKey)
             {
-                <span class="keys"><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>H</kbd> is registered</span>
+                <span class="keys"><kbd>@Desktop.KeyLabel("ctrl+alt+h")</kbd> is registered</span>
                 <button type="button" class="ghost" on:click="hotkey" data-info="hotkey" aria-disabled="@Features.Off("hotkey")">Unregister</button>
             }
             else
             {
-                <button type="button" on:click="hotkey" data-info="hotkey" aria-disabled="@Features.Off("hotkey")">Register Ctrl+Alt+H</button>
+                <button type="button" on:click="hotkey" data-info="hotkey" aria-disabled="@Features.Off("hotkey")">Register @Desktop.KeyLabel("ctrl+alt+h")</button>
             }
         </div>
         <p class="muted">Minimize this window or switch to another app, then press the keys: the window comes back.</p>

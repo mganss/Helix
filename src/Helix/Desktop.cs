@@ -72,14 +72,14 @@ public enum ProgressState { Normal, Paused, Error, Indeterminate }
 [Flags]
 public enum DragEffect { None = 0, Copy = 1, Move = 2, Link = 4 }
 
-/// <summary>The Windows app theme. Pages also get it as <c>data-system-theme</c>, <c>data-high-contrast</c> and the
+/// <summary>The system's app theme (on macOS the appearance, accent colour and Increase Contrast). Pages also get it as <c>data-system-theme</c>, <c>data-high-contrast</c> and the
 /// <c>--system-accent</c> CSS property on &lt;html&gt;; CSS <c>prefers-color-scheme</c> follows it as well.</summary>
 public sealed record SystemTheme(bool IsDark, string AccentColor, bool HighContrast)
 {
     public string Name => IsDark ? "dark" : "light";
     /// <summary>The theme now. Views can read it while rendering, e.g. <c>data-bs-theme="@SystemTheme.Current.Name"</c>.</summary>
     public static SystemTheme Current { get; private set; } = Read();
-    private static SystemTheme Read() => OperatingSystem.IsLinux() ? Interop.Linux.LinuxDesktop.ReadTheme() : ShellNative.ReadTheme();
+    private static SystemTheme Read() => OperatingSystem.IsLinux() ? Interop.Linux.LinuxDesktop.ReadTheme() : OperatingSystem.IsMacOS() ? Interop.Mac.MacDesktop.ReadTheme() : ShellNative.ReadTheme();
     internal static bool Refresh()
     {
         var theme = Read();
@@ -95,12 +95,14 @@ public static class Shell
     public static void Open(string target)
     {
         if (OperatingSystem.IsLinux()) Interop.Linux.LinuxShell.Open(target);
+        else if (OperatingSystem.IsMacOS()) Interop.Mac.MacShell.Open(target);
         else ShellExecute(0, "open", target, null, null, 1);
     }
-    /// <summary>Opens Explorer (on Linux the file manager) with the file or folder selected.</summary>
+    /// <summary>Opens Explorer (the file manager on Linux, Finder on macOS) with the file or folder selected.</summary>
     public static void ShowInFolder(string path)
     {
         if (OperatingSystem.IsLinux()) Interop.Linux.LinuxShell.ShowInFolder(path);
+        else if (OperatingSystem.IsMacOS()) Interop.Mac.MacShell.ShowInFolder(path);
         else ShellExecute(0, "open", "explorer.exe", "/select,\"" + Path.GetFullPath(path) + "\"", null, 1);
     }
     /// <summary>Moves a file or folder to the Recycle Bin, without asking. Throws <see cref="FileNotFoundException"/> when it does not
@@ -108,20 +110,24 @@ public static class Shell
     public static void MoveToTrash(string path)
     {
         if (OperatingSystem.IsLinux()) Interop.Linux.LinuxShell.MoveToTrash(path);
+        else if (OperatingSystem.IsMacOS()) Interop.Mac.MacShell.MoveToTrash(path);
         else ShellIntegration.MoveToTrash(path);
     }
     /// <summary>Makes links such as <c>myapp:open?id=7</c> start this executable for the current user, with the link as its only
     /// argument. With <see cref="SingleInstance.Claim"/>, a link opened while the app runs reaches <see cref="DesktopWindow.SecondInstance"/>.
-    /// On Linux this writes a .desktop file for the scheme and makes it the default handler.</summary>
+    /// On Linux this writes a .desktop file for the scheme and makes it the default handler; on macOS a small handler app in
+    /// ~/Applications/Helix Handlers that LaunchServices opens the links with.</summary>
     public static void RegisterProtocol(string scheme)
     {
         if (OperatingSystem.IsLinux()) Interop.Linux.LinuxShell.RegisterProtocol(scheme);
+        else if (OperatingSystem.IsMacOS()) Interop.Mac.MacShell.RegisterProtocol(scheme);
         else ShellIntegration.RegisterProtocol(scheme);
     }
     /// <summary>Removes the current user's registration of <paramref name="scheme"/>, for uninstallers.</summary>
     public static void UnregisterProtocol(string scheme)
     {
         if (OperatingSystem.IsLinux()) Interop.Linux.LinuxShell.UnregisterProtocol(scheme);
+        else if (OperatingSystem.IsMacOS()) Interop.Mac.MacShell.UnregisterProtocol(scheme);
         else ShellIntegration.UnregisterProtocol(scheme);
     }
 }
@@ -133,19 +139,21 @@ public static class Startup
     /// executable moved. Setting true keeps the arguments of an earlier <see cref="Enable"/> and undoes Task Manager's Disable.</summary>
     public static bool Enabled
     {
-        get => OperatingSystem.IsLinux() ? Interop.Linux.LinuxShell.StartupEnabled : ShellIntegration.StartupEnabled;
+        get => OperatingSystem.IsLinux() ? Interop.Linux.LinuxShell.StartupEnabled : OperatingSystem.IsMacOS() ? Interop.Mac.MacShell.StartupEnabled : ShellIntegration.StartupEnabled;
         set
         {
             if (OperatingSystem.IsLinux()) { if (value) Interop.Linux.LinuxShell.EnableStartup(null, keepArguments: true); else Interop.Linux.LinuxShell.DisableStartup(); }
+            else if (OperatingSystem.IsMacOS()) { if (value) Interop.Mac.MacShell.EnableStartup(null, keepArguments: true); else Interop.Mac.MacShell.DisableStartup(); }
             else if (value) ShellIntegration.EnableStartup(null, keepArguments: true);
             else ShellIntegration.DisableStartup();
         }
     }
     /// <summary>Starts this executable at sign-in with <paramref name="arguments"/>, such as <c>"--minimized"</c>. On Linux this is
-    /// an autostart .desktop file.</summary>
+    /// an autostart .desktop file, on macOS a launch agent in ~/Library/LaunchAgents.</summary>
     public static void Enable(string arguments)
     {
         if (OperatingSystem.IsLinux()) Interop.Linux.LinuxShell.EnableStartup(arguments, keepArguments: false);
+        else if (OperatingSystem.IsMacOS()) Interop.Mac.MacShell.EnableStartup(arguments, keepArguments: false);
         else ShellIntegration.EnableStartup(arguments, keepArguments: false);
     }
 }
@@ -171,34 +179,59 @@ public enum SessionEndReason
 }
 
 /// <summary>The window system an app's windows use. Window position, <c>Topmost</c>, <c>Flash</c> and <c>AddHotKey</c> work on
-/// Windows and X11, not on Wayland.</summary>
-public enum WindowSystem { Windows, X11, Wayland }
+/// Windows, X11 and macOS, not on Wayland.</summary>
+public enum WindowSystem { Windows, X11, Wayland, MacOS }
 
 /// <summary>State of the computer and the user's session, for every window.</summary>
 public static unsafe class Desktop
 {
     /// <summary>The window system: Windows, or on Linux the one GTK uses, which is Wayland in a Wayland session unless
     /// GDK_BACKEND=x11. Before the first window, the one GTK will choose.</summary>
-    public static WindowSystem WindowSystem => OperatingSystem.IsLinux() ? Interop.Linux.LinuxDesktop.WindowSystem() : WindowSystem.Windows;
+    public static WindowSystem WindowSystem => OperatingSystem.IsLinux() ? Interop.Linux.LinuxDesktop.WindowSystem() : OperatingSystem.IsMacOS() ? WindowSystem.MacOS : WindowSystem.Windows;
     /// <summary>How long since the user last used the keyboard, mouse or touch in this session.</summary>
     public static TimeSpan IdleTime
     {
         get
         {
             if (OperatingSystem.IsLinux()) return Interop.Linux.LinuxDesktop.IdleTime;
+            if (OperatingSystem.IsMacOS()) return Interop.Mac.MacDesktop.IdleTime;
             var info = new LastInputInfo { Size = (uint)sizeof(LastInputInfo) };
             return GetLastInputInfo(ref info) == 0 ? TimeSpan.Zero : TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - info.Time));
         }
     }
     /// <summary>Whether the computer runs on battery now. <see cref="DesktopWindow.PowerChanged"/> reports changes.</summary>
-    public static bool OnBattery => OperatingSystem.IsLinux() ? Interop.Linux.LinuxDesktop.OnBattery : GetSystemPowerStatus(out var status) != 0 && status.AcLineStatus == 0;
+    public static bool OnBattery => OperatingSystem.IsLinux() ? Interop.Linux.LinuxDesktop.OnBattery : OperatingSystem.IsMacOS() ? Interop.Mac.MacDesktop.OnBattery : GetSystemPowerStatus(out var status) != 0 && status.AcLineStatus == 0;
     /// <summary>Keeps the computer from sleeping while idle until the result is disposed or the app exits, as for a download.
     /// <paramref name="keepDisplayOn"/> also keeps the screen on, as for a presentation. <c>powercfg /requests</c> shows <paramref name="reason"/>.</summary>
     public static IDisposable PreventSleep(string reason, bool keepDisplayOn = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(reason);
         if (OperatingSystem.IsLinux()) return new Interop.Linux.LinuxDesktop.SleepInhibitor(reason, keepDisplayOn);
+        if (OperatingSystem.IsMacOS()) return new Interop.Mac.MacDesktop.SleepInhibitor(reason, keepDisplayOn);
         return new ShellIntegration.PowerRequest(reason, keepDisplayOn);
+    }
+    /// <summary>Keys as this platform writes them, for hints in the page: <c>"ctrl+shift+p"</c> is Ctrl+Shift+P on Windows and
+    /// Linux and ⇧⌘P on macOS, where ctrl is ⌘ as in menus, hotkeys and <c>.ctrl</c> filters. A lone modifier, as in "ctrl+click",
+    /// is allowed: <c>"ctrl"</c> is Ctrl or ⌘. Throws for keys <see cref="DesktopWindow.AddHotKey"/> would refuse.</summary>
+    public static string KeyLabel(string keys)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(keys);
+        var name = keys.Trim();
+        var lone = name.Equals("ctrl", StringComparison.OrdinalIgnoreCase) || name.Equals("alt", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("shift", StringComparison.OrdinalIgnoreCase) || name.Equals("meta", StringComparison.OrdinalIgnoreCase);
+        if (lone) keys += "+a";
+        if (!OperatingSystem.IsMacOS()) return lone ? DesktopWindow.ShortcutLabel(keys)[..^2] : DesktopWindow.ShortcutLabel(keys);
+        // Apple's order and symbols: ⌃ Control, ⌥ Option, ⇧ Shift, ⌘ Command, then the key.
+        var (modifiers, key) = DesktopWindow.ParseHotKey(keys);
+        var label = ((modifiers & 8) != 0 ? "⌃" : "") + ((modifiers & 1) != 0 ? "⌥" : "") + ((modifiers & 4) != 0 ? "⇧" : "") + ((modifiers & 2) != 0 ? "⌘" : "");
+        if (lone) return label;
+        return label + key switch
+        {
+            13 => "↩", 27 => "⎋", 9 => "⇥", 8 => "⌫", 46 => "⌦", 45 => "Help", 32 => "Space",
+            38 => "↑", 40 => "↓", 37 => "←", 39 => "→", 36 => "↖", 35 => "↘", 33 => "⇞", 34 => "⇟",
+            >= 112 and <= 135 => "F" + (key - 111),
+            _ => ((char)key).ToString(),
+        };
     }
 }
 
@@ -218,7 +251,7 @@ public static class SingleInstance
         // The first instance may still be starting; wait briefly for its window.
         for (var attempt = 0; attempt < 50; attempt++)
         {
-            if (OperatingSystem.IsLinux() ? Interop.Linux.LinuxShell.Forward(id, args ?? []) : ShellNative.Forward(id, args ?? [])) return false;
+            if (OperatingSystem.IsLinux() ? Interop.Linux.LinuxShell.Forward(id, args ?? []) : OperatingSystem.IsMacOS() ? Interop.Mac.MacShell.Forward(id, args ?? []) : ShellNative.Forward(id, args ?? [])) return false;
             Thread.Sleep(100);
         }
         return false;

@@ -281,6 +281,9 @@ internal static class DesktopChecks
         var theme = SystemTheme.Current;
         await expect("document.documentElement.dataset.systemTheme + '|' + getComputedStyle(document.documentElement).getPropertyValue('--system-accent').trim()",
             $"\"{theme.Name}|{theme.AccentColor}\"");
+        // The platform too, and only macOS reports room for window buttons; ctrl reads as the menus write it.
+        await expect("document.documentElement.dataset.platform + '|' + getComputedStyle(document.documentElement).getPropertyValue('--window-controls-left').trim()", "\"windows|\"");
+        if (Desktop.KeyLabel("ctrl+shift+p") != "Ctrl+Shift+P") throw new InvalidOperationException("KeyLabel: " + Desktop.KeyLabel("ctrl+shift+p"));
         await ThemeCheck.RunAsync(window, (expression, expected) => WaitFor(window, expression, expected)); // Only with HELIX_TEST_THEME=1.
 
         // A secondary window renders its own page, stays owned, and closes on its own; its placement is saved and restored.

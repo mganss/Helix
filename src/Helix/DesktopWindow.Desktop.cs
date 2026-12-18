@@ -256,6 +256,12 @@ public sealed partial class DesktopWindow : IWindowEvents
     /// <summary>For tests on Linux: what the X11 window manager reports for the window, or null under Wayland.</summary>
     internal Task<(bool WindowManager, string[] States, int[] IconWidths, (int X, int Y, int Width, int Height)? WorkArea)?> X11ReportForTest() =>
         OnUiAsync(() => OperatingSystem.IsLinux() ? ((Interop.Linux.GtkHost)Host).X11Report() : null);
+    internal Task<(string Title, long Level, string Badge, bool StatusItem, string[] MenuBar, WindowBounds WorkArea)?> MacReportForTest() =>
+        OnUiAsync(() => OperatingSystem.IsMacOS() ? ((Interop.Mac.CocoaHost)Host).MacReport() : ((string, long, string, bool, string[], WindowBounds)?)null);
+    /// <summary>For tests on macOS: whether the window buttons show, the middle of the close button below the window's top and
+    /// its left edge, in points.</summary>
+    internal Task<(bool Visible, double Middle, double Left)?> MacButtonsForTest() =>
+        OnUiAsync(() => OperatingSystem.IsMacOS() ? ((Interop.Mac.CocoaHost)Host).ButtonsReport() : ((bool, double, double)?)null);
     internal void RemoveTray(TrayIcon icon)
     {
         if (tray != icon) return;

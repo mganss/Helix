@@ -47,11 +47,12 @@ internal static class Program
             window.Run();
             return 0;
         }
-        // On Linux the bridge, reconciler and page-side checks run as on Windows; the Win32, COM and UI Automation modules give way
-        // to LinuxChecks.
+        // On Linux and macOS the bridge, reconciler and page-side checks run as on Windows; the Win32, COM and UI Automation modules
+        // give way to LinuxChecks and MacChecks.
         var linux = OperatingSystem.IsLinux();
-        if (!linux) DesktopChecks.Register(window);
-        if (!linux) NotificationChecks.Register(window);
+        var windows = OperatingSystem.IsWindows(); // macOS runs the shared checks, as Linux does, without the Win32 modules.
+        if (windows) DesktopChecks.Register(window);
+        if (windows) NotificationChecks.Register(window);
         ScriptingChecks.Register(window, state);
         FormChecks.Register(window, state);
         DiagnosticChecks.Register(window, state);
@@ -59,10 +60,11 @@ internal static class Program
         ConcurrencyChecks.Register(window, state);
         TraceChecks.Register(window, state);
         HookChecks.Register(window, state);
-        if (!linux) PowerChecks.Register(window, state);
+        if (windows) PowerChecks.Register(window, state);
         if (linux) LinuxChecks.Register(window, state);
+        if (OperatingSystem.IsMacOS()) MacChecks.Register(window, state);
         PrintChecks.Register(window);
-        if (!linux) MenuBarChecks.Register(window);
+        if (windows) MenuBarChecks.Register(window);
         var failures = new List<string>();
         window.UnhandledException += e => { if (e.Message != ScriptingChecks.Planted && e.Message != EffectChecks.Planted && !e.Message.Contains(HookChecks.Planted)) failures.Add(e.ToString()); };
 
@@ -74,7 +76,7 @@ internal static class Program
             {
                 await window.Ready.WaitAsync(TimeSpan.FromSeconds(20));
 
-                if (!linux) await DesktopChecks.CheckClientSize(window);
+                if (windows) await DesktopChecks.CheckClientSize(window);
                 if (args.Contains("--client-size-only")) return;
                 await DiagnosticChecks.RunAtStart(Script, Expect, WaitFor);
 
@@ -102,7 +104,10 @@ internal static class Program
                 await WaitFor("document.getElementById('log').textContent", "\"q=abc inner=2 outer=1 search=2 self=1\"");
 
                 // Key filters and modifier keys.
-                await Script("const k=document.getElementById('keys'); k.dispatchEvent(new KeyboardEvent('keydown',{key:'k',bubbles:true})); k.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true})); k.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))");
+                // On macOS .ctrl is ⌘ (metaKey), and the Control key alone does not match it.
+                var ctrlKey = OperatingSystem.IsMacOS() ? "metaKey" : "ctrlKey";
+                if (OperatingSystem.IsMacOS()) await Script("document.getElementById('keys').dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))");
+                await Script($"const k=document.getElementById('keys'); k.dispatchEvent(new KeyboardEvent('keydown',{{key:'k',bubbles:true}})); k.dispatchEvent(new KeyboardEvent('keydown',{{key:'k',{ctrlKey}:true,bubbles:true}})); k.dispatchEvent(new KeyboardEvent('keydown',{{key:'Enter',bubbles:true}}))");
                 await WaitFor("document.getElementById('log').textContent", "\"q=abc enter=1 inner=2 outer=1 palette=1 search=2 self=1\"");
 
                 // Throttle: the first click fires at once, the last of a burst fires when the interval ends.
@@ -147,7 +152,7 @@ internal static class Program
                 await Expect("document.querySelectorAll('[data-region=rows] tr[data-key]').length < 200 && document.getElementById('scroller').scrollTop === 100000", "true");
                 await Expect("(()=>{const s=document.getElementById('scroller'),r=document.querySelector('tr[data-key=\"row-5000\"]');return Math.round(r.getBoundingClientRect().top - s.getBoundingClientRect().top)})()", "0");
 
-                var main = linux ? 0 : DesktopChecks.Find(window.Title);
+                var main = !windows ? 0 : DesktopChecks.Find(window.Title);
                 await window.InvokeAsync(async () =>
                 {
                     await Task.Yield();
@@ -157,16 +162,17 @@ internal static class Program
                 await WaitFor("document.getElementById('log').textContent.includes('invoked=1')", "true");
                 await ScriptingChecks.Run(window, state, Script, Expect, WaitFor);
                 await HookChecks.Run(Script, Expect, WaitFor);
-                if (!linux) await FormChecks.Run(window, state, main, Script, Expect, WaitFor);
+                if (windows) await FormChecks.Run(window, state, main, Script, Expect, WaitFor);
                 await DiagnosticChecks.Run(Script, Expect, WaitFor);
                 await EffectChecks.Run(window, state, main, Script, Expect, WaitFor);
                 await ConcurrencyChecks.Run(state, Script, Expect, WaitFor);
                 await TraceChecks.Run(window, Script, Expect, WaitFor);
                 await HotReloadChecks.Run(window, state, Script, Expect, WaitFor);
-                if (linux)
+                if (!windows)
                 {
                     await FindChecks.Run(window, state, WaitFor);
-                    await LinuxChecks.Run(window, state, Script, Expect, WaitFor);
+                    if (linux) await LinuxChecks.Run(window, state, Script, Expect, WaitFor);
+                    else await MacChecks.Run(window, state, Script, Expect, WaitFor);
                     return;
                 }
                 await PowerChecks.Run(window, state, main, WaitFor);
@@ -185,9 +191,9 @@ internal static class Program
         if (DesktopChecks.Second is { Completion.IsCompleted: false }) failures.Add("Run returned while a top-level window was still open.");
         test.GetAwaiter().GetResult();
         if (args.Contains("--client-size-only")) { Console.WriteLine(failures.Count == 0 ? "PASS: native client CSS size and render preservation" : "FAIL: " + string.Join(Environment.NewLine, failures)); return failures.Count == 0 ? 0 : 1; }
-        if (OperatingSystem.IsLinux())
+        if (!windows)
         {
-            Console.WriteLine(failures.Count == 0 ? "PASS (Linux): on: debounce, throttle, stop, self, key filters, modifiers, dblclick, auxclick, values; keyed insert, move, remove; region refresh; signals; virtual list; scripting, hooks, diagnostics, after-render effects, concurrency, tracing, hot reload, find in page; " + LinuxChecks.Summary : "FAIL: " + string.Join(Environment.NewLine, failures));
+            Console.WriteLine(failures.Count == 0 ? $"PASS ({(linux ? "Linux" : "macOS")}): on: debounce, throttle, stop, self, key filters, modifiers, dblclick, auxclick, values; keyed insert, move, remove; region refresh; signals; virtual list; scripting, hooks, diagnostics, after-render effects, concurrency, tracing, hot reload, find in page" + "; " + (linux ? LinuxChecks.Summary : MacChecks.Summary) : "FAIL: " + string.Join(Environment.NewLine, failures));
             return failures.Count == 0 ? 0 : 1;
         }
         Console.WriteLine(failures.Count == 0 ? "PASS: on: debounce, throttle, stop, self, key filters, modifiers, dblclick, auxclick, values; focused field keeps newer typing; keyed insert, move, remove; region refresh; signals; virtual list; after-render effects; ignored and latest-wins actions; tracing; hot reload of assets, views and scripts; typed binds, hooks and their lifetimes, data-ignore, debug console and overlay, file drop, dragstart for dragging files out, textarea, select, multi-select, rapid input, IME composition, change bindings, file input, multi-value submit, links, browser settings, edit-only context menus, details and modal dialog state, pointer events, resources, diagnostics; accessibility (UI Automation), touch tap and pan, pen, window control, closing, theme, top-level, owned and modal windows, main window closing first, hotkeys, taskbar badges, placement, system frame, backdrop fallback, menus, menu bar (dark and light), message box, file dialogs, tray, notifications, power and session events, logoff, printing (PDF output, print dialog, window.print()), find in page, single instance, protocol links, taskbar flash, clipboard" + (ThemeCheck.Ran ? ", theme change at run time" : "") + InputDesktop.Summary : "FAIL: " + string.Join(Environment.NewLine, failures));

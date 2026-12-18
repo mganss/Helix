@@ -20,6 +20,7 @@ public sealed partial class DesktopWindow
         var xml = ToastXml.Build(notification);
         if (headless is not null) { headless.ShowNotification(notification); return; }
         if (OperatingSystem.IsLinux()) { Interop.Linux.LinuxNotifications.Show(this, options.Title, notification); return; }
+        if (OperatingSystem.IsMacOS()) { Interop.Mac.MacNotifications.Show(this, options.Title, notification); return; }
         var id = ToastNative.ModelId(options.AppId);
         ToastNative.Register(id, options.AppId, options.Title, options.IconPath, options.NotificationLaunchArgument);
         if (!ToastActivator.Started(id)) OnHost(_ => ToastActivator.Start(id));
@@ -31,7 +32,7 @@ public sealed partial class DesktopWindow
         ArgumentException.ThrowIfNullOrEmpty(tag);
         ArgumentNullException.ThrowIfNull(progress);
         _ = ToastXml.ProgressValues(progress).ToList(); // Validates before anything changes.
-        return headless?.UpdateNotification(tag, progress) ?? (OperatingSystem.IsLinux() ? Interop.Linux.LinuxNotifications.Update(tag, progress)
+        return headless?.UpdateNotification(tag, progress) ?? (OperatingSystem.IsLinux() ? Interop.Linux.LinuxNotifications.Update(tag, progress) : OperatingSystem.IsMacOS() ? Interop.Mac.MacNotifications.Update(tag, progress)
             : ToastNative.Update(ToastNative.ModelId(options.AppId), tag, progress));
     }
     /// <summary>Removes the notification with this tag from the screen and the notification center.</summary>
@@ -40,6 +41,7 @@ public sealed partial class DesktopWindow
         ArgumentException.ThrowIfNullOrEmpty(tag);
         if (headless is not null) headless.RemoveNotification(tag);
         else if (OperatingSystem.IsLinux()) Interop.Linux.LinuxNotifications.Remove(tag);
+        else if (OperatingSystem.IsMacOS()) Interop.Mac.MacNotifications.Remove(tag);
         else ToastNative.Remove(ToastNative.ModelId(options.AppId), tag);
     }
     /// <summary>Removes all of the app's notifications from the screen and the notification center.</summary>
@@ -47,6 +49,7 @@ public sealed partial class DesktopWindow
     {
         if (headless is not null) headless.ClearNotifications();
         else if (OperatingSystem.IsLinux()) Interop.Linux.LinuxNotifications.Clear();
+        else if (OperatingSystem.IsMacOS()) Interop.Mac.MacNotifications.Clear();
         else ToastNative.Clear(ToastNative.ModelId(options.AppId));
     }
 

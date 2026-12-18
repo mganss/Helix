@@ -245,7 +245,7 @@ public static partial class App
             {
                 hotKey.Dispose();
                 hotKey = null;
-                state.Write("hotkey", "Ctrl+Alt+H unregistered");
+                state.Write("hotkey", Desktop.KeyLabel("ctrl+alt+h") + " unregistered");
             }
             else
             {
@@ -256,9 +256,9 @@ public static partial class App
                         if (window.State == WindowState.Minimized) window.Restore();
                         window.Show();
                         window.Activate();
-                        state.Write("hotkey", "Ctrl+Alt+H pressed");
+                        state.Write("hotkey", Desktop.KeyLabel("ctrl+alt+h") + " pressed");
                     });
-                    state.Write("hotkey", "Ctrl+Alt+H registered");
+                    state.Write("hotkey", Desktop.KeyLabel("ctrl+alt+h") + " registered");
                 }
                 catch (InvalidOperationException ex) { state.Write("hotkey", ex.Message); }
             }

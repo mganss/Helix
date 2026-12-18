@@ -107,16 +107,16 @@ internal sealed class Workspace
               </PropertyGroup>
             </Project>
             """ + "\n"),
-        new("README.md", "Markdown", """
+        new("README.md", "Markdown", $"""
             # Northstar
 
             A small space for your next big idea.
 
             ## Getting started
 
-            Open Program.cs, make a change, and save with Ctrl+S.
-            Use Ctrl+P to jump between the bundled documents.
-            Use Ctrl+Shift+P to explore the command palette.
+            Open Program.cs, make a change, and save with {Desktop.KeyLabel("ctrl+s")}.
+            Use {Desktop.KeyLabel("ctrl+p")} to jump between the bundled documents.
+            Use {Desktop.KeyLabel("ctrl+shift+p")} to explore the command palette.
 
             ## About this workspace
 

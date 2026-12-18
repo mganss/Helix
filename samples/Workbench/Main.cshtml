@@ -21,12 +21,12 @@
             <button on:click="run">Run</button>
             <button on:click="panel">Terminal</button>
         </nav>
-        <button class="command-center" on:click="palette" data-value-mode="files" title="Go to file (Ctrl+P)">
-            @Raw(Workbench.Icons.Svg("search"))<span>northstar</span><span class="command-hint">Ctrl P</span>
+        <button class="command-center" on:click="palette" data-value-mode="files" title="Go to file (@Desktop.KeyLabel("ctrl+p"))">
+            @Raw(Workbench.Icons.Svg("search"))<span>northstar</span><span class="command-hint">@Desktop.KeyLabel("ctrl+p")</span>
         </button>
         <div class="layout-actions">
-            <button on:click="sidebar" aria-label="Toggle Explorer" title="Toggle Explorer (Ctrl+B)">@Raw(Workbench.Icons.Svg("sidebar"))</button>
-            <button on:click="panel" aria-label="Toggle bottom panel" title="Toggle panel (Ctrl+J)">@Raw(Workbench.Icons.Svg("panel"))</button>
+            <button on:click="sidebar" aria-label="Toggle Explorer" title="Toggle Explorer (@Desktop.KeyLabel("ctrl+b"))">@Raw(Workbench.Icons.Svg("sidebar"))</button>
+            <button on:click="panel" aria-label="Toggle bottom panel" title="Toggle panel (@Desktop.KeyLabel("ctrl+j"))">@Raw(Workbench.Icons.Svg("panel"))</button>
             <button on:click="notes" aria-label="Toggle workspace notes" title="Toggle workspace notes">@Raw(Workbench.Icons.Svg("notes"))</button>
         </div>
         <form class="caption-controls" action="window/menu">
@@ -36,11 +36,11 @@
         </form>
     </header>
     <div id="file-menu" class="dropdown" popover role="menu" aria-labelledby="file-menu-button">
-        <button role="menuitem" on:click="palette" data-value-mode="files">Open file… <kbd>Ctrl P</kbd></button>
-        <button role="menuitem" on:click="save" disabled="@(State.Active is null)">Save in session <kbd>Ctrl S</kbd></button>
-        <button role="menuitem" on:click="closeActive" disabled="@(State.Active is null)">Close editor <kbd>Ctrl W</kbd></button>
+        <button role="menuitem" on:click="palette" data-value-mode="files">Open file… <kbd>@Desktop.KeyLabel("ctrl+p")</kbd></button>
+        <button role="menuitem" on:click="save" disabled="@(State.Active is null)">Save in session <kbd>@Desktop.KeyLabel("ctrl+s")</kbd></button>
+        <button role="menuitem" on:click="closeActive" disabled="@(State.Active is null)">Close editor <kbd>@Desktop.KeyLabel("ctrl+w")</kbd></button>
         <hr role="separator" />
-        <button role="menuitem" on:click="palette" data-value-mode="commands">Commands… <kbd>Ctrl Shift P</kbd></button>
+        <button role="menuitem" on:click="palette" data-value-mode="commands">Commands… <kbd>@Desktop.KeyLabel("ctrl+shift+p")</kbd></button>
     </div>
     <div class="workbench @(!State.Sidebar ? "sidebar-off" : "") @(!State.Notes ? "notes-off" : "")">
         <nav class="activitybar" aria-label="Workspace views">
@@ -50,7 +50,7 @@
             }
             <span class="activity-spacer"></span>
             <span class="local-avatar" title="Local workspace">N</span>
-            <button class="activity" on:click="palette" data-value-mode="commands" aria-label="Commands" title="Commands (Ctrl+Shift+P)">@Raw(Workbench.Icons.Svg("settings"))</button>
+            <button class="activity" on:click="palette" data-value-mode="commands" aria-label="Commands" title="Commands (@Desktop.KeyLabel("ctrl+shift+p"))">@Raw(Workbench.Icons.Svg("settings"))</button>
         </nav>
         @if (State.Sidebar)
         {
@@ -124,7 +124,7 @@
                 }
                 else
                 {
-                    <div id="editor-welcome" class="welcome"><span class="about-mark">h</span><h1>Make something yours.</h1><p>Every good idea starts somewhere.</p><button on:click="palette" data-value-mode="files">Open a file <kbd>Ctrl P</kbd></button></div>
+                    <div id="editor-welcome" class="welcome"><span class="about-mark">h</span><h1>Make something yours.</h1><p>Every good idea starts somewhere.</p><button on:click="palette" data-value-mode="files">Open a file <kbd>@Desktop.KeyLabel("ctrl+p")</kbd></button></div>
                 }
             </section>
             @if (State.Panel)
@@ -158,7 +158,7 @@ This is a simulated run. Your next idea goes here.</pre><span class="muted">No c
                     <div class="section-heading">SCRATCHPAD <span>LOCAL</span></div>
                     <ul class="note-list">@foreach (var note in State.NotesList) { <li>@note</li> }</ul>
                     <form action="addNote" class="note-form"><label for="note">Capture a thought</label><textarea id="note" name="note" placeholder="What are you working on?" rows="3" maxlength="500" required></textarea><button type="submit">Add note @Raw(Workbench.Icons.Svg("arrow"))</button></form>
-                    <div class="shortcut-card"><span class="eyebrow">STAY IN THE FLOW</span><button on:click="palette" data-value-mode="files"><span>Go to file</span><kbd>Ctrl P</kbd></button><button on:click="palette" data-value-mode="commands"><span>Commands</span><kbd>Ctrl Shift P</kbd></button><button on:click="save"><span>Save in session</span><kbd>Ctrl S</kbd></button></div>
+                    <div class="shortcut-card"><span class="eyebrow">STAY IN THE FLOW</span><button on:click="palette" data-value-mode="files"><span>Go to file</span><kbd>@Desktop.KeyLabel("ctrl+p")</kbd></button><button on:click="palette" data-value-mode="commands"><span>Commands</span><kbd>@Desktop.KeyLabel("ctrl+shift+p")</kbd></button><button on:click="save"><span>Save in session</span><kbd>@Desktop.KeyLabel("ctrl+s")</kbd></button></div>
                 </div>
                 <div class="notes-footer"><span class="online-dot"></span> Local notes · saved for this session</div>
             </aside>
@@ -176,7 +176,7 @@ This is a simulated run. Your next idea goes here.</pre><span class="muted">No c
         else
         {
             @* A loop, not LINQ Where: Where over a tuple of strings brings the runtime type loader (about 100 KB) into the app. *@
-            @foreach (var command in new[] { ("save", "File: Save in session", "Ctrl S"), ("sidebar", "View: Toggle Explorer", "Ctrl B"), ("panel", "View: Toggle bottom panel", "Ctrl J"), ("notes", "View: Toggle workspace notes", ""), ("run", "Run: Show demo output", "") })
+            @foreach (var command in new[] { ("save", "File: Save in session", Desktop.KeyLabel("ctrl+s")), ("sidebar", "View: Toggle Explorer", Desktop.KeyLabel("ctrl+b")), ("panel", "View: Toggle bottom panel", Desktop.KeyLabel("ctrl+j")), ("notes", "View: Toggle workspace notes", ""), ("run", "Run: Show demo output", "") })
             {
                 if (command.Item2.Contains(State.PaletteQuery, StringComparison.OrdinalIgnoreCase))
                 { <button class="palette-result" on:click="choose" data-value-command="@command.Item1"><strong>@command.Item2</strong><kbd>@command.Item3</kbd></button> }

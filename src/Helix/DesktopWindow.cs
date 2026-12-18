@@ -68,7 +68,7 @@ public sealed record WindowOptions
     // already running instance uses, and probe runs should not touch the user's data.
     internal string ResolveUserDataDirectory() => UserDataDirectory is not null ? Path.GetFullPath(UserDataDirectory)
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppIdentity.Resolve(AppId),
-            (OperatingSystem.IsLinux() ? "WebKit" : "WebView2") + (ResolveDebuggingPort() is null ? "" : "-Debug"));
+            (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() ? "WebKit" : "WebView2") + (ResolveDebuggingPort() is null ? "" : "-Debug"));
     internal bool ResolveDebug() => Debug || Environment.GetEnvironmentVariable("HELIX_DEBUG") == "1";
     internal bool ResolveDevTools() => DevTools || ResolveDebug();
     internal int? ResolveDebuggingPort() =>
@@ -143,8 +143,8 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     public event Action<HelixDiagnostic>? Diagnostic;
     public CancellationToken Closed => lifetime.Token;
     /// <summary>The origin pages and resources are served from: <c>https://app.helix.local/</c> on Windows, <c>helix://app/</c> on
-    /// Linux, where WebKitGTK cannot serve https itself. Pages that use relative URLs need neither.</summary>
-    public static string Origin => OperatingSystem.IsLinux() ? Interop.Linux.GtkHost.DocumentUrl[..12] : "https://app.helix.local/";
+    /// Linux and macOS, where WebKit cannot serve https itself. Pages that use relative URLs need neither.</summary>
+    public static string Origin => OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() ? Interop.Linux.GtkHost.DocumentUrl[..12] : "https://app.helix.local/";
 
     /// <summary>Registers an action that receives form data and returns a reply. Afterwards the page renders, as <paramref name="refresh"/> sets.
     /// <paramref name="concurrency"/> sets what an invocation does while an earlier one runs; an ignored one replies <c>null</c>.</summary>

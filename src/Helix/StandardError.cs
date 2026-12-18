@@ -15,7 +15,7 @@ internal static unsafe partial class StandardError
         if (Capture is { } capture) { capture(text); return; }
         try
         {
-            if (OperatingSystem.IsLinux())
+            if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
             {
                 var bytes = Encoding.UTF8.GetBytes(text);
                 fixed (byte* data = bytes)

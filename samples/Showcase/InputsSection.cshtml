@@ -2,7 +2,7 @@
     public AppState State { get; init; } = new();
 
     static string Describe(HelixEvent? e) => e is null ? "—" :
-        string.Join(" + ", new[] { e.Ctrl ? "Ctrl" : null, e.Shift ? "Shift" : null, e.Alt ? "Alt" : null, e.Meta ? "Win" : null }.Where(m => m is not null)) is { Length: > 0 } mods ? mods : "none";
+        string.Join(" + ", new[] { e.Ctrl ? "ctrl" : null, e.Shift ? "shift" : null, e.Alt ? "alt" : null, e.Meta ? "meta" : null }.Where(m => m is not null).Select(m => Desktop.KeyLabel(m!))) is { Length: > 0 } mods ? mods : "none";
 }
 <div class="cards">
     <section class="card wide" data-info="bind">
@@ -33,7 +33,7 @@
                     }
                 </fieldset>
                 <label class="switch" data-info="bind-bool"><input type="checkbox" id="pro" name="pro" checked="@State.Pro" /><span class="track"></span>Pro add-ons (+50%)</label>
-                <label for="tags">Tags <span class="hint">Ctrl+click for several</span></label>
+                <label for="tags">Tags <span class="hint">@Desktop.KeyLabel("ctrl")-click for several</span></label>
                 <select id="tags" name="tags" multiple size="4" data-info="bind-multi">
                     @foreach (var tag in new[] { "razor", "native", "aot", "webview2", "desktop" })
                     {
@@ -80,7 +80,7 @@
     <section class="card" data-info="events">
         <header><h2>Mouse events</h2><code>on:click</code></header>
         <div class="pad" tabindex="0" on:click="pad" on:dblclick="pad" on:auxclick="pad" on:contextmenu="pad" data-value-zone="pad" data-info="events">
-            Click, double-click, middle-click or right-click here, with or without Ctrl, Shift or Alt
+            Click, double-click, middle-click or right-click here, with or without @Desktop.KeyLabel("ctrl"), @Desktop.KeyLabel("shift") or @Desktop.KeyLabel("alt")
         </div>
         <dl class="facts">
             <dt>Type</dt><dd>@(State.PadEvent?.Type ?? "—")</dd>
@@ -99,8 +99,8 @@
             <dt>Code</dt><dd>@(State.KeyEvent?.Code ?? "—")</dd>
             <dt>Modifiers</dt><dd>@Describe(State.KeyEvent)</dd>
         </dl>
-        <label for="note">Quick note <span class="hint">Ctrl+Enter adds it</span></label>
-        <textarea id="note" name="note" rows="2" placeholder="Write something, then press Ctrl+Enter" on:keydown.ctrl.enter.prevent="addNote" data-info="key-modifiers">@State.Note</textarea>
+        <label for="note">Quick note <span class="hint">@Desktop.KeyLabel("ctrl+enter") adds it</span></label>
+        <textarea id="note" name="note" rows="2" placeholder="Write something, then press @Desktop.KeyLabel("ctrl+enter")" on:keydown.ctrl.enter.prevent="addNote" data-info="key-modifiers">@State.Note</textarea>
         @if (State.Notes.Count > 0)
         {
             <ul class="notes">@foreach (var note in State.Notes) { <li>@note</li> }</ul>
