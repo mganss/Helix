@@ -340,7 +340,9 @@ internal sealed unsafe partial class GtkHost
     }
     /// <summary>For tests: what the X11 window manager reports for the window, or null under Wayland.</summary>
     internal (bool WindowManager, string[] States, int[] IconWidths, (int X, int Y, int Width, int Height)? WorkArea)? X11Report() =>
-        mapped && X11.For(surface) is { } x && X11.Report(x) is var (manager, states, iconWidths) ? (manager, states, iconWidths, WorkArea()) : null;
+        mapped && X11.For(surface) is { } x ? WithWorkArea(X11.Report(x)) : null;
+    private (bool WindowManager, string[] States, int[] IconWidths, (int X, int Y, int Width, int Height)? WorkArea) WithWorkArea(
+        (bool WindowManager, string[] States, int[] IconWidths) report) => (report.WindowManager, report.States, report.IconWidths, WorkArea());
     internal override void ApplyTheme(bool dark, uint? background)
     {
         // Dark title bars, dialogs and menus, and the page's prefers-color-scheme.
@@ -649,7 +651,6 @@ internal sealed unsafe partial class GtkHost
         }
         else paths = [Take(g_file_get_path(pending.Result))];
         g_object_unref(pending.Result);
-        if (paths.Length == 0) return null;
         if (save && options.DefaultExtension is { Length: > 0 } extension && Path.GetExtension(paths[0]).Length == 0) paths[0] += "." + extension;
         return paths;
     }

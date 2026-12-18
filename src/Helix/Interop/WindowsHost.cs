@@ -351,18 +351,6 @@ internal sealed unsafe partial class WindowsHost : WindowHost
         Com.Release(ref deferral);
         Com.Release(ref request);
     }
-    internal override void Respond(nint request, ResourceResponse response)
-    {
-        if (disposed || closed) return;
-        Respond(request, response.Content.ToArray(), response.StatusCode, response.ContentType, response.CacheControl);
-    }
-    private void Respond(nint args, byte[] bytes, int status, string contentType, string cacheControl)
-    {
-        nint stream;
-        fixed (byte* data = bytes) stream = SHCreateMemStream(data, (uint)bytes.Length);
-        if (stream == 0) throw new OutOfMemoryException();
-        Respond(args, stream, status, contentType, cacheControl);
-    }
     /// <summary>A file below the asset folder, streamed from disk; anything else, including paths that leave the folder, is a 404.</summary>
     private void ServeFile(nint args, string path)
     {
@@ -375,6 +363,18 @@ internal sealed unsafe partial class WindowsHost : WindowHost
             return;
         }
         Respond(args, stream, 200, ResourceResponse.ContentTypeFor(file), "no-cache");
+    }
+    internal override void Respond(nint request, ResourceResponse response)
+    {
+        if (disposed || closed) return;
+        Respond(request, response.Content.ToArray(), response.StatusCode, response.ContentType, response.CacheControl);
+    }
+    private void Respond(nint args, byte[] bytes, int status, string contentType, string cacheControl)
+    {
+        nint stream;
+        fixed (byte* data = bytes) stream = SHCreateMemStream(data, (uint)bytes.Length);
+        if (stream == 0) throw new OutOfMemoryException();
+        Respond(args, stream, status, contentType, cacheControl);
     }
     private void Respond(nint args, nint stream, int status, string contentType, string cacheControl)
     {

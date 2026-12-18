@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 for sample in HelloWorld Minimal Workbench Showcase; do
   dotnet publish samples/$sample/$sample.csproj -c Release -r linux-x64 -o artifacts/linux/$sample --nologo
 done
-size() { stat -c %s "$1"; }
+size() { local file=$1; stat -c %s "$file"; }
 minimal=$(size artifacts/linux/Minimal/Minimal)
 interactive=$(size artifacts/linux/HelloWorld/HelloWorld)
 workbench=$(size artifacts/linux/Workbench/Workbench)

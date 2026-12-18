@@ -458,7 +458,6 @@ internal sealed unsafe partial class CocoaHost
                 paths = new string[Count(urls)];
                 for (var i = 0; i < paths.Length; i++) paths[i] = UrlPath(Item(urls, i))!;
             }
-            if (paths.Length == 0) return null;
             if (save && options.DefaultExtension is { Length: > 0 } extension && Path.GetExtension(paths[0]).Length == 0) paths[0] += "." + extension.TrimStart('.');
             return paths;
         }

@@ -21,8 +21,8 @@ public static class StaticWindow
         finally { Native.Destroy(handle); }
     }
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static unsafe void IgnoreMessage(nint state, char* json) { }
+    private static unsafe void IgnoreMessage(nint state, char* json) { /* A static page sends nothing to handle. */ }
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void IgnoreDispatch(nint state) { }
+    private static void IgnoreDispatch(nint state) { /* No work is queued for a static window. */ }
 }
 

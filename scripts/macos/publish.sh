@@ -3,11 +3,11 @@
 # artifacts/macos/size-report.json. Native AOT links with the Xcode Command Line Tools (xcode-select --install).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-rid=osx-$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)
+rid=osx-$([[ "$(uname -m)" == arm64 ]] && echo arm64 || echo x64)
 for sample in HelloWorld Minimal Workbench Showcase; do
   dotnet publish samples/$sample/$sample.csproj -c Release -r $rid -o artifacts/macos/$sample --nologo
 done
-size() { stat -f %z "$1"; }
+size() { local file=$1; stat -f %z "$file"; }
 minimal=$(size artifacts/macos/Minimal/Minimal)
 interactive=$(size artifacts/macos/HelloWorld/HelloWorld)
 workbench=$(size artifacts/macos/Workbench/Workbench)

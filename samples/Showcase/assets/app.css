@@ -423,7 +423,6 @@ details p { margin-top: 8px !important; }
 .info-platform.missing { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--text); }
 .info.flash .info-title, .info.flash .info-text, .info.flash .info-api { animation: rise .25s ease-out; }
 @keyframes rise { from { opacity: .2; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .info.flash .info-title, .info.flash .info-text, .info.flash .info-api, .log li:first-child { animation: none; } }
 
 [data-region="log"] { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .log-head { display: flex; align-items: center; gap: 8px; padding: 14px 20px 8px; }
@@ -463,3 +462,5 @@ body.child-mica .glass { padding: 18px; border-radius: 12px; background: color-m
     .content { overflow: visible; padding: 0; }
     .card { break-inside: avoid; box-shadow: none; }
 }
+/* Last, so it overrides the animations above. */
+@media (prefers-reduced-motion: reduce) { .info.flash .info-title, .info.flash .info-text, .info.flash .info-api, .log li:first-child { animation: none; } }

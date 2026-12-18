@@ -230,6 +230,12 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     /// <summary>Binds a field whose value is a whole number, such as a select of indexes.</summary>
     public void Bind(string name, Action<int> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) =>
         AddBinding(name, e => { if (Number(e) is { } value && double.IsInteger(value) && value is >= int.MinValue and <= int.MaxValue) setter((int)value); }, refresh, update);
+    /// <summary>Binds a <c>&lt;select multiple&gt;</c>: every selected option's value.</summary>
+    public void Bind(string name, Action<string[]> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) => AddBinding(name, e => setter(
+        e.Kind == JsonKind.Array ? e.Texts() : e.Kind == JsonKind.String ? [e.GetString() ?? ""] : []), refresh, update);
+    /// <summary>Binds a checkbox, or any field whose value is true/false.</summary>
+    public void Bind(string name, Action<bool> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) => AddBinding(name, e => setter(
+        e.Kind == JsonKind.True || (e.Kind == JsonKind.String && e.GetString() is "true" or "on")), refresh, update);
     private void AddBinding(string name, Action<JsonValue> setter, Refresh refresh, BindingUpdate update)
     {
         if (hasRun) throw new InvalidOperationException("Register bindings before Run.");
@@ -244,12 +250,6 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         JsonKind.String when double.TryParse(e.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) => value,
         _ => null
     };
-    /// <summary>Binds a <c>&lt;select multiple&gt;</c>: every selected option's value.</summary>
-    public void Bind(string name, Action<string[]> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) => AddBinding(name, e => setter(
-        e.Kind == JsonKind.Array ? e.Texts() : e.Kind == JsonKind.String ? [e.GetString() ?? ""] : []), refresh, update);
-    /// <summary>Binds a checkbox, or any field whose value is true/false.</summary>
-    public void Bind(string name, Action<bool> setter, Refresh refresh = default, BindingUpdate update = BindingUpdate.Input) => AddBinding(name, e => setter(
-        e.Kind == JsonKind.True || (e.Kind == JsonKind.String && e.GetString() is "true" or "on")), refresh, update);
 
     /// <summary>Cancels the running and queued invocations of an action.</summary>
     public Task CancelAction(string name) => OnUiAsync(() =>

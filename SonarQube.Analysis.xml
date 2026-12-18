@@ -4,7 +4,7 @@
 <SonarQubeAnalysisProperties xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.sonarsource.com/msbuild/integration/2015/1">
   <Property Name="sonar.exclusions">artifacts/**,docs/**,tests/**,**/*.g.cs</Property>
   <Property Name="sonar.coverage.exclusions">samples/**,tests/**,tools/**,templates/**,scripts/**,**/Program.cs</Property>
-  <Property Name="sonar.issue.ignore.multicriteria">unsafe,ternary,jsternary,complexity,jscomplexity,literals,oneline,jsoneline,linq,assignment,jsassignment,counter,parameters,uris,emptycatch,ignoredexception,emptymethod,staticfield,shadowstruct,nativewrapper,nativeoom,cancel,hooks,dataset,copies,psnot,dropeffect,comfailure,probeconsole,hotreload,events,lambdaparam,mutex,vtable,vtable2,samplerandom,samplecounter,minimalcsp,samplejsvoid,sampleregex,messagehandler,lifetime,refstruct,hostdispose,windowdrag,ariaroles,insertbefore</Property>
+  <Property Name="sonar.issue.ignore.multicriteria">unsafe,ternary,jsternary,complexity,jscomplexity,literals,oneline,jsoneline,linq,assignment,jsassignment,counter,parameters,uris,emptycatch,ignoredexception,emptymethod,staticfield,shadowstruct,nativewrapper,nativeoom,cancel,hooks,dataset,copies,psnot,dropeffect,comfailure,probeconsole,hotreload,events,lambdaparam,mutex,vtable,vtable2,samplerandom,samplecounter,minimalcsp,samplejsvoid,sampleregex,messagehandler,lifetime,refstruct,hostdispose,windowdrag,ariaroles,insertbefore,keyboardpanels,contrast</Property>
 
   <!-- The hosts call native APIs through unsafe code by design. -->
   <Property Name="sonar.issue.ignore.multicriteria.unsafe.ruleKey">csharpsquid:S6640</Property>
@@ -52,12 +52,12 @@
   <!-- Native APIs need a callback even when there is nothing to do. -->
   <Property Name="sonar.issue.ignore.multicriteria.emptymethod.ruleKey">csharpsquid:S1186</Property>
   <Property Name="sonar.issue.ignore.multicriteria.emptymethod.resourceKey">src/Helix/Interop/**/*</Property>
-  <!-- Process-wide native state (the app's menu bar, registered classes, activation) lives in static fields. -->
+  <!-- Process-wide and per-thread state (the app's menu bar, registered classes, the UI thread's context, parser hooks) lives in static fields. -->
   <Property Name="sonar.issue.ignore.multicriteria.staticfield.ruleKey">csharpsquid:S2696</Property>
-  <Property Name="sonar.issue.ignore.multicriteria.staticfield.resourceKey">src/Helix/Interop/**/*</Property>
-  <!-- Interop structs use the native field names. -->
+  <Property Name="sonar.issue.ignore.multicriteria.staticfield.resourceKey">src/Helix/**/*</Property>
+  <!-- Interop structs use the native field names, and nested records name their fields after what they hold. -->
   <Property Name="sonar.issue.ignore.multicriteria.shadowstruct.ruleKey">csharpsquid:S3218</Property>
-  <Property Name="sonar.issue.ignore.multicriteria.shadowstruct.resourceKey">src/Helix/Interop/**/*</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.shadowstruct.resourceKey">src/Helix/**/*</Property>
   <Property Name="sonar.issue.ignore.multicriteria.nativewrapper.ruleKey">csharpsquid:S4200</Property>
   <Property Name="sonar.issue.ignore.multicriteria.nativewrapper.resourceKey">src/Helix/Interop/**/*</Property>
   <!-- A failed native allocation throws what Marshal.AllocHGlobal throws. -->
@@ -137,4 +137,10 @@
   <!-- The reconciler's cursor is null at the end of the children, where insertBefore appends and before() cannot be called. -->
   <Property Name="sonar.issue.ignore.multicriteria.insertbefore.ruleKey">javascript:S7768</Property>
   <Property Name="sonar.issue.ignore.multicriteria.insertbefore.resourceKey">src/Helix/Bridge.js</Property>
+  <!-- Samples: the file card's menu also opens from the keyboard (the menu key and Shift+F10 fire contextmenu); the input pad shows mouse events, and the keyboard events have their own field below it. -->
+  <Property Name="sonar.issue.ignore.multicriteria.keyboardpanels.ruleKey">Web:MouseEventWithoutKeyboardEquivalentCheck</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.keyboardpanels.resourceKey">samples/**/*</Property>
+  <!-- Workbench: the rule compares text with the translucent hover tint alone; over the dark surface beneath, the contrast is above 6:1. -->
+  <Property Name="sonar.issue.ignore.multicriteria.contrast.ruleKey">css:S7924</Property>
+  <Property Name="sonar.issue.ignore.multicriteria.contrast.resourceKey">samples/Workbench/assets/app.css</Property>
 </SonarQubeAnalysisProperties>
