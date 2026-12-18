@@ -47,9 +47,12 @@ internal static class MacChecks
         // Title, zoom, bounds in top-left screen coordinates, centring in the visible frame, and the window states.
         window.Title = "Helix window tests (renamed)";
         await Until(async () => (await Report(window)).Title == "Helix window tests (renamed)", async () => "NSWindow title: " + (await Report(window)).Title);
+        // Zoom scales CSS pixels, so the page gets narrower; macOS 15's WebKit leaves devicePixelRatio as it was.
+        var width = await window.ExecuteScriptAsync("innerWidth");
         window.Zoom = 1.25;
-        await waitFor("Math.round(devicePixelRatio * 100) / 100 === 1.25 || devicePixelRatio > 1", "true");
+        await waitFor($"Math.abs(innerWidth * 1.25 - {width}) <= 2", "true");
         window.Zoom = 1;
+        await waitFor($"innerWidth === {width}", "true");
         window.SetBounds(new WindowBounds(130, 110, 760, 520));
         await Until(() => Task.FromResult(Near(window.Bounds, new(130, 110, 760, 520))), () => Task.FromResult($"SetBounds, bounds {window.Bounds}"));
         window.Center();
