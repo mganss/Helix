@@ -5,6 +5,7 @@ $packages = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $e
 $include = Join-Path $packages 'microsoft.web.webview2/1.0.3800.47/build/native/include'
 $headers = [IO.File]::ReadAllText((Join-Path $include 'WebView2.h'))
 $interfaces = [ordered]@{
+    EnvironmentOptions = @('get_AdditionalBrowserArguments','put_AdditionalBrowserArguments','get_Language','put_Language','get_TargetCompatibleBrowserVersion','put_TargetCompatibleBrowserVersion','get_AllowSingleSignOnUsingOSPrimaryAccount','put_AllowSingleSignOnUsingOSPrimaryAccount')
     Environment3 = @('CreateCoreWebView2CompositionController','CreateWebResourceResponse','CreateCoreWebView2PointerInfo')
     PointerInfo = @('put_PointerKind','put_PointerId','put_FrameId','put_PointerFlags','put_PointerDeviceRect','put_DisplayRect','put_PixelLocation','put_HimetricLocation','put_PixelLocationRaw','put_HimetricLocationRaw','put_Time','put_HistoryCount','put_InputData','put_KeyStates','put_PerformanceCount','put_ButtonChangeKind','put_PenFlags','put_PenMask','put_PenPressure','put_PenRotation','put_PenTiltX','put_PenTiltY','put_TouchFlags','put_TouchMask','put_TouchContact','put_TouchContactRaw','put_TouchOrientation','put_TouchPressure')
     Controller = @('put_Bounds','NotifyParentWindowPositionChanged','get_CoreWebView2','put_IsVisible','MoveFocus','Close','add_AcceleratorKeyPressed','remove_AcceleratorKeyPressed','put_ZoomFactor')

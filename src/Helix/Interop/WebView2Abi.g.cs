@@ -3,6 +3,18 @@
 namespace Helix.Interop;
 internal static class WebView2Abi
 {
+    internal static class EnvironmentOptions
+    {
+        internal static readonly Guid Iid = new(0x2fde08a8u, 0x1e9a, 0x4766, 0x8c, 0x05, 0x95, 0xa9, 0xce, 0xb9, 0xd1, 0xc5);
+        internal const int get_AdditionalBrowserArguments = 3;
+        internal const int put_AdditionalBrowserArguments = 4;
+        internal const int get_Language = 5;
+        internal const int put_Language = 6;
+        internal const int get_TargetCompatibleBrowserVersion = 7;
+        internal const int put_TargetCompatibleBrowserVersion = 8;
+        internal const int get_AllowSingleSignOnUsingOSPrimaryAccount = 9;
+        internal const int put_AllowSingleSignOnUsingOSPrimaryAccount = 10;
+    }
     internal static class Environment3
     {
         internal static readonly Guid Iid = new(0x80a22ae3u, 0xbe7c, 0x4ce2, 0xaf, 0xe1, 0x5a, 0x50, 0x05, 0x6c, 0xde, 0xeb);

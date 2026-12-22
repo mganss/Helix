@@ -163,7 +163,6 @@ internal sealed unsafe partial class WindowsHost : WindowHost
     {
         using var callback = new ComCallback(Abi.CreateCoreWebView2EnvironmentCompletedHandler.Iid, (int status, nint value) =>
         {
-            RestoreBrowserArguments();
             if (disposed) return;
             Com.Check(status); environment = Com.Query(value, Abi.Environment3.Iid);
             stage = "Composition controller creation";
@@ -174,26 +173,11 @@ internal sealed unsafe partial class WindowsHost : WindowHost
             }, OnError);
             Com.Check(((delegate* unmanaged[Stdcall]<nint,nint,nint,int>)Com.Method(environment, Abi.Environment3.CreateCoreWebView2CompositionController))(environment, window, completed.Pointer));
         }, OnError);
-        // The loader reads extra browser arguments from this variable (Helix passes no options object). It is set only while the
-        // browser starts, so processes the app launches later do not inherit the debugging port.
-        if (DebuggingPort is { } port)
-        {
-            previousArguments = Environment.GetEnvironmentVariable(BrowserArguments);
-            Environment.SetEnvironmentVariable(BrowserArguments, (previousArguments is { Length: > 0 } user ? user + " " : "")
-                + $"--remote-debugging-port={port} --remote-allow-origins=http://127.0.0.1:{port}");
-            argumentsSet = true;
-        }
-        try { Com.Check(CreateCoreWebView2EnvironmentWithOptions(null, userData, 0, callback.Pointer)); }
-        catch { RestoreBrowserArguments(); throw; }
-    }
-    private const string BrowserArguments = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
-    private string? previousArguments;
-    private bool argumentsSet;
-    private void RestoreBrowserArguments()
-    {
-        if (!argumentsSet) return;
-        argumentsSet = false;
-        Environment.SetEnvironmentVariable(BrowserArguments, previousArguments);
+        // The debugging port goes through the options: the loader's environment variable is ignored in an elevated process.
+        var options = DebuggingPort is { } port
+            ? EnvironmentOptions.Create($"--remote-debugging-port={port} --remote-allow-origins=http://127.0.0.1:{port}") : 0;
+        try { Com.Check(CreateCoreWebView2EnvironmentWithOptions(null, userData, options, callback.Pointer)); }
+        finally { if (options != 0) EnvironmentOptions.Free(options); }
     }
     private void ConfigureComposition()
     {
