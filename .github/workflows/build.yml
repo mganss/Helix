@@ -136,24 +136,23 @@ jobs:
         run: |
           Add-Type -Namespace Ci -Name Window -MemberDefinition @"
             [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
-            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int size);
             [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
             [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
             [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
             [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int size);
           "@
-          foreach ($title in 'Microsoft account', 'Search') {
-            $window = [IntPtr]::Zero
-            while (($window = [Ci.Window]::FindWindowEx([IntPtr]::Zero, $window, [NullString]::Value, $title)) -ne [IntPtr]::Zero) {
-              $owner = [uint32]0
-              $null = [Ci.Window]::GetWindowThreadProcessId($window, [ref]$owner)
-              $process = Get-Process -Id $owner -ErrorAction SilentlyContinue
-              "'$title' window $window of $($process.ProcessName) ($owner)"
-              if ($process -and $process.ProcessName -ne 'explorer') { Stop-Process -Id $owner -Force -ErrorAction Continue }
-            }
+          $window = [IntPtr]::Zero
+          while (($window = [Ci.Window]::FindWindowEx([IntPtr]::Zero, $window, [NullString]::Value, 'Microsoft account')) -ne [IntPtr]::Zero) {
+            $owner = [uint32]0
+            $null = [Ci.Window]::GetWindowThreadProcessId($window, [ref]$owner)
+            $process = Get-Process -Id $owner -ErrorAction SilentlyContinue
+            "sign-in window $window of $($process.ProcessName) ($owner)"
+            if ($process -and $process.ProcessName -ne 'explorer') { Stop-Process -Id $owner -Force -ErrorAction Continue }
           }
-          # The search panel comes back when its process is stopped, so dismiss it with Escape.
-          foreach ($attempt in 1..5) {
+          # Stopping the search panel's process brings the panel back later, so dismiss it with Escape, and wait until no panel
+          # has been in front for 15 s.
+          $quiet = 0
+          foreach ($attempt in 1..20) {
             Start-Sleep 3
             $front = [Ci.Window]::GetForegroundWindow()
             $text = [Text.StringBuilder]::new(256)
@@ -162,9 +161,12 @@ jobs:
             $null = [Ci.Window]::GetWindowThreadProcessId($front, [ref]$owner)
             $name = (Get-Process -Id $owner -ErrorAction SilentlyContinue).ProcessName
             "in front: '$text' of $name"
-            if ($name -notin 'SearchHost', 'WWAHost', 'StartMenuExperienceHost') { break }
-            [Ci.Window]::keybd_event(0x1B, 0, 0, [UIntPtr]::Zero)
-            [Ci.Window]::keybd_event(0x1B, 0, 2, [UIntPtr]::Zero)
+            if ($name -in 'SearchHost', 'WWAHost', 'StartMenuExperienceHost') {
+              $quiet = 0
+              [Ci.Window]::keybd_event(0x1B, 0, 0, [UIntPtr]::Zero)
+              [Ci.Window]::keybd_event(0x1B, 0, 2, [UIntPtr]::Zero)
+            }
+            elseif (++$quiet -eq 5) { break }
           }
 
       - name: Window tests
