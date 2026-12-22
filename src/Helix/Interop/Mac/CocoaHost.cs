@@ -511,8 +511,10 @@ internal sealed unsafe partial class CocoaHost : WindowHost
     private void Finished()
     {
         stage = "Running";
-        if (!StartHidden && !shown) Show(ShowNormal);
+        // Before showing: a window shown without a first responder picks the view as Tab would, and WebKit then focuses the
+        // page's first element, with its focus ring.
         Send(window, "makeFirstResponder:", view);
+        if (!StartHidden && !shown) Show(ShowNormal);
         PlaceButtons(); WindowState(); ClientSize();
     }
     private void NavigationFailed(nint error)
