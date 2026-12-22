@@ -7,17 +7,19 @@
 if ($args.Count -eq 0) { Write-Output 'Usage: ./scripts/hidden.ps1 <script.ps1 | program> [arguments]'; exit 2 }
 $ErrorActionPreference = 'Stop'
 
-if (-not ('HelixHiddenRun' -as [type])) {
+if (-not ('HelixHiddenProcess' -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 
-public sealed class HelixHiddenRun : IDisposable
+public sealed class HelixHiddenProcess : IDisposable
 {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct StartupInfo { public int Size; public string Reserved, Desktop, Title; public int X, Y, Width, Height, Columns, Rows, Fill, Flags; public short Show, Reserved2; public IntPtr Reserved3, Input, Output, Error; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct SecurityAttributes { public int Size; public IntPtr Descriptor; public int Inherit; }
     [StructLayout(LayoutKind.Sequential)]
     struct ProcessInfo { public IntPtr Process, Thread; public int ProcessId, ThreadId; }
     [StructLayout(LayoutKind.Sequential)]
@@ -31,6 +33,7 @@ public sealed class HelixHiddenRun : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetInformationJobObject(IntPtr job, int type, ref ExtendedLimits info, int length);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CreateProcessW(string application, StringBuilder commandLine, IntPtr processSecurity, IntPtr threadSecurity, bool inherit, uint flags, IntPtr environment, string directory, ref StartupInfo startup, out ProcessInfo info);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateFileW(string name, uint access, uint share, ref SecurityAttributes security, uint disposition, uint flags, IntPtr template);
     [DllImport("kernel32.dll")] static extern uint ResumeThread(IntPtr thread);
     [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
     [DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(IntPtr process, out uint code);
@@ -39,7 +42,16 @@ public sealed class HelixHiddenRun : IDisposable
 
     IntPtr desktop, job, process;
 
-    public HelixHiddenRun(string desktopName, string commandLine, string directory)
+    // An inheritable handle, so the command writes to the file itself.
+    static IntPtr Open(string path, uint access, uint disposition)
+    {
+        var security = new SecurityAttributes { Size = Marshal.SizeOf(typeof(SecurityAttributes)), Inherit = 1 };
+        var handle = CreateFileW(path, access, 7 /* share read, write, delete */, ref security, disposition, 0, IntPtr.Zero);
+        if (handle == new IntPtr(-1)) throw new Win32Exception(Marshal.GetLastWin32Error(), path);
+        return handle;
+    }
+
+    public HelixHiddenProcess(string desktopName, string commandLine, string directory, string log)
     {
         desktop = CreateDesktopW(desktopName, IntPtr.Zero, IntPtr.Zero, 0, 0x10000000 /* GENERIC_ALL */, IntPtr.Zero);
         if (desktop == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error(), "CreateDesktop");
@@ -49,10 +61,16 @@ public sealed class HelixHiddenRun : IDisposable
         limits.Basic.Flags = 0x2000; // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
         if (job == IntPtr.Zero || !SetInformationJobObject(job, 9, ref limits, Marshal.SizeOf(typeof(ExtendedLimits)))) throw new Win32Exception(Marshal.GetLastWin32Error(), "job object");
         var startup = new StartupInfo { Size = Marshal.SizeOf(typeof(StartupInfo)), Desktop = @"WinSta0\" + desktopName };
+        startup.Flags = 0x100; // STARTF_USESTDHANDLES
+        startup.Input = Open("NUL", 0x80000000 /* GENERIC_READ */, 3 /* OPEN_EXISTING */);
+        startup.Output = startup.Error = Open(log, 0x40000000 /* GENERIC_WRITE */, 2 /* CREATE_ALWAYS */);
         ProcessInfo info;
         // Suspended until it is in the job; CREATE_NO_WINDOW gives it a console without a window.
-        if (!CreateProcessW(null, new StringBuilder(commandLine), IntPtr.Zero, IntPtr.Zero, false, 0x00000004 | 0x08000000, IntPtr.Zero, directory, ref startup, out info))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "CreateProcess");
+        var started = CreateProcessW(null, new StringBuilder(commandLine), IntPtr.Zero, IntPtr.Zero, true, 0x00000004 | 0x08000000, IntPtr.Zero, directory, ref startup, out info);
+        var failure = Marshal.GetLastWin32Error();
+        CloseHandle(startup.Input);
+        CloseHandle(startup.Output);
+        if (!started) throw new Win32Exception(failure, "CreateProcess");
         process = info.Process;
         if (!AssignProcessToJobObject(job, process)) { var error = Marshal.GetLastWin32Error(); TerminateProcess(process, 1); CloseHandle(info.Thread); throw new Win32Exception(error, "AssignProcessToJobObject"); }
         ResumeThread(info.Thread);
@@ -83,10 +101,41 @@ if ($words[0] -like '*.ps1') {
     $words = @($shell, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Resolve-Path -LiteralPath $words[0]).Path) + $rest
 }
 $log = Join-Path ([IO.Path]::GetTempPath()) "helix-hidden-$PID.log"
-# cmd redirects into a file this script follows; code page 65001 makes .NET and PowerShell write UTF-8 there.
-$commandLine = 'cmd.exe /s /c "chcp 65001 >nul & ' + (($words | ForEach-Object { Quote $_ }) -join ' ') + ' > ' + (Quote $log) + ' 2>&1"'
+# A batch file needs cmd.exe, which would cut its command line at a line break and drop the rest.
+$found = Get-Command -Name $words[0] -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+$program = if ($found) { $found.Source } else { $words[0] }
+$arguments = (@($words | Select-Object -Skip 1) | ForEach-Object { Quote $_ }) -join ' '
+if ($program -match '\.(cmd|bat)$') {
+    if (($words -join '') -match '[\r\n]') { [Console]::Error.WriteLine('A batch file cannot take an argument with a line break.'); exit 2 }
+    $arguments = '/d /s /c "' + (Quote $program) + ' ' + $arguments + '"'
+    $program = $env:ComSpec
+}
 
-$run = [HelixHiddenRun]::new("Helix-$PID", $commandLine, (Get-Location).ProviderPath)
+# A PowerShell on the hidden desktop makes its console write UTF-8 and starts the program with the command line as it is,
+# which no shell parses. The command goes through the environment, so its length and characters do not matter.
+$bootstrap = @'
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+try {
+    [Console]::InputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    $start = [Diagnostics.ProcessStartInfo]::new($env:HELIX_HIDDEN_PROGRAM)
+    $start.Arguments = $env:HELIX_HIDDEN_ARGUMENTS
+    $start.UseShellExecute = $false
+    $start.WorkingDirectory = (Get-Location).ProviderPath
+    $env:HELIX_HIDDEN_PROGRAM = $env:HELIX_HIDDEN_ARGUMENTS = $null
+    $process = [Diagnostics.Process]::Start($start)
+    $process.WaitForExit()
+    exit $process.ExitCode
+}
+catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }
+'@
+$shell = (Get-Process -Id $PID).Path
+$commandLine = (Quote $shell) + ' -NoProfile -NonInteractive -OutputFormat Text -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($bootstrap))
+
+$env:HELIX_HIDDEN_PROGRAM = $program
+$env:HELIX_HIDDEN_ARGUMENTS = $arguments
+try { $run = [HelixHiddenProcess]::new("Helix-$PID", $commandLine, (Get-Location).ProviderPath, $log) }
+finally { $env:HELIX_HIDDEN_PROGRAM = $env:HELIX_HIDDEN_ARGUMENTS = $null }
 $reader = $null
 try {
     $decoder = [Text.Encoding]::UTF8.GetDecoder()

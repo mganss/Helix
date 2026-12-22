@@ -88,7 +88,7 @@ internal sealed unsafe partial class WindowsHost
     }
     private nint WindowMessage(uint id, nuint wp, nint lp)
     {
-        if (id == TaskbarCreated && trayAdded) { trayAdded = false; TrayAdd(trayTooltip); } // Explorer restarted.
+        if (id == TaskbarCreated && trayWanted) TrayRestore();
         if (Hook is { } hook && hook(id, wp, lp) is { } handled) return handled;
         switch (id)
         {

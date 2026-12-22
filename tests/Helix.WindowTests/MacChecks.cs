@@ -84,6 +84,7 @@ internal static class MacChecks
         var tray = window.AddTrayIcon("Helix window tests");
         tray.Menu = [new("show", "Show"), MenuItem.Separator, new("exit", "Exit")];
         await Until(async () => (await Report(window)).StatusItem, () => Task.FromResult("AddTrayIcon must add a status item."));
+        if (!tray.IsShown) throw new InvalidOperationException("The status item must count as a shown tray icon.");
         tray.Dispose();
         await Until(async () => !(await Report(window)).StatusItem, () => Task.FromResult("Disposing the tray icon must remove its status item."));
         Pass("topmost, flash, Dock badge and progress, tray icon");

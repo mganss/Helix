@@ -203,7 +203,7 @@ public static class Features
             "Shell.ShowInFolder(path);"),
         ["context-menu"] = new Feature("Context menus", "on:contextmenu calls a handler (and always prevents the browser’s menu). ShowMenuAsync shows a native menu at the pointer and returns the chosen id, or null.",
             "var id = await window.ShowMenuAsync([\n    new MenuItem(\"open\", \"&Open\") { Shortcut = \"ctrl+o\" },\n    MenuItem.Separator, …]);"),
-        ["tray"] = new Feature("Tray icon", "AddTrayIcon puts an icon in the notification area with a tooltip, a click event and a native menu. Dispose removes it; closing the window does too.",
+        ["tray"] = new Feature("Tray icon", "AddTrayIcon puts an icon in the notification area with a tooltip, a click event and a native menu. IsShown says whether it is there. Dispose removes it; closing the window does too.",
             "var tray = window.AddTrayIcon(\"Helix Showcase\");\ntray.Menu = [new MenuItem(\"show\", \"&Show\")];\ntray.Click += () => window.Activate();").Only("Windows only. On Linux the icon is not shown.", OperatingSystem.IsWindows()),
         ["tray-balloon"] = new Feature("Tray balloon", "A simple notification from the tray icon, shown as a toast on Windows 10 and 11. NotificationClicked reports a click.",
             "tray.ShowNotification(\"Hello\", \"From the tray icon\");").Only("Windows only, like the tray icon.", OperatingSystem.IsWindows()),

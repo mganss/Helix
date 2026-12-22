@@ -390,6 +390,13 @@ public sealed class TrayIcon : IDisposable
     private string tooltip;
     internal TrayIcon(DesktopWindow owner, string tooltip) { this.owner = owner; this.tooltip = tooltip; }
 
+    // The host's state is the previous icon's until the window's thread has added this one.
+    internal volatile bool Added;
+    /// <summary>Whether the icon is in the notification area. False without a taskbar, on Linux, and until the window's thread
+    /// has added it. Check it before hiding the window to the tray.</summary>
+    public bool IsShown => owner.IsTrayShown(this);
+    /// <summary><see cref="IsShown"/> changed because a taskbar was created: at sign-in, or when Explorer restarted.</summary>
+    public event Action? IsShownChanged;
     /// <summary>The text shown when the pointer rests on the icon.</summary>
     public string Tooltip
     {
@@ -418,13 +425,22 @@ public sealed class TrayIcon : IDisposable
     /// <summary>The user clicked a notification shown with <see cref="ShowNotification(string, string)"/>.</summary>
     public event Action? NotificationClicked;
 
-    /// <summary>Shows a Windows notification from this icon. Windows 10 and 11 display it as a toast.</summary>
-    public void ShowNotification(string title, string text) => owner.OnHost(host => host.TrayNotify(title, text));
-    internal void ShowNotification(string title, string text, uint infoFlags, bool legacy) => owner.OnHost(host => host.TrayNotify(title, text, infoFlags, legacy));
+    /// <summary>Shows a notification from this icon; Windows 10 and 11 display it as a toast. False when nothing could be shown,
+    /// for example because the icon is not shown. From another thread the call is queued and the result is <see cref="IsShown"/>.</summary>
+    public bool ShowNotification(string title, string text) => Notify(host => host.TrayNotify(title, text));
+    internal bool ShowNotification(string title, string text, uint infoFlags, bool legacy) => Notify(host => host.TrayNotify(title, text, infoFlags, legacy));
+    private bool Notify(Func<WindowHost, bool> show)
+    {
+        var shown = IsShown;
+        owner.OnHost(host => shown = show(host)); // At once on the window's thread, so the result is the host's.
+        return shown;
+    }
     /// <summary>Removes the icon from the notification area.</summary>
     public void Dispose() => owner.RemoveTray(this);
 
     internal void OnClick() => Click?.Invoke();
+    internal bool HandlesShownChanged => IsShownChanged is not null;
+    internal void OnShownChanged() => IsShownChanged?.Invoke();
     internal void OnMenu(string id) => MenuItemClicked?.Invoke(id);
     internal void OnNotificationClick() => NotificationClicked?.Invoke();
 }

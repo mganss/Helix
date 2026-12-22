@@ -716,8 +716,9 @@ internal sealed unsafe partial class GtkHost
     // Tray icons need a StatusNotifierItem host, which GNOME has only with an extension; the icon is not shown.
     internal override void TrayAdd(string tooltip) { }
     internal override void TrayUpdate(string tooltip) { }
-    internal override void TrayNotify(string title, string text) => throw new InvalidOperationException("The tray icon is not shown; notifications come from it.");
-    internal override void TrayNotify(string title, string text, uint infoFlags, bool legacy) => TrayNotify(title, text);
+    internal override bool TrayShown => false;
+    internal override bool TrayNotify(string title, string text) => false;
+    internal override bool TrayNotify(string title, string text, uint infoFlags, bool legacy) => false;
     internal override void TraySetIcon(byte[]? ico) { }
     internal override void TrayRemove() { }
     internal override (nint Icon, int Applied, bool Shown) TrayState => default;

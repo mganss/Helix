@@ -328,7 +328,7 @@ internal sealed unsafe partial class WindowsHost : WindowHost
             }
             Trace("Navigation succeeded"); WindowState(); ClientSize();
             if (!StartHidden) ShowWindow(window, initialShow);
-            Com.Check(Com.SetInt(controller, Abi.Controller.MoveFocus, 1));
+            Com.Check(Com.SetInt(controller, Abi.Controller.MoveFocus, 0)); // Programmatic: Next would show a focus ring.
         });
         stage = "Bridge registration";
         using var registered = new ComCallback(Abi.AddScriptToExecuteOnDocumentCreatedCompletedHandler.Iid, (int hr, nint _) =>

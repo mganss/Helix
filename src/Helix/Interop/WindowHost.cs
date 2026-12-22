@@ -9,6 +9,7 @@ internal interface IWindowEvents
     void TrayClicked();
     void TrayMenu();
     void TrayNotificationClicked();
+    void TrayShownChanged();
     /// <summary>A registered hotkey was pressed; false when the id is not this window's.</summary>
     bool HotKey(int id);
     void Power(PowerSignal signal);
@@ -132,8 +133,11 @@ internal abstract class WindowHost : IDisposable
 
     internal abstract void TrayAdd(string tooltip);
     internal abstract void TrayUpdate(string tooltip);
-    internal abstract void TrayNotify(string title, string text);
-    internal abstract void TrayNotify(string title, string text, uint infoFlags, bool legacy);
+    /// <summary>False when nothing was shown.</summary>
+    internal abstract bool TrayNotify(string title, string text);
+    internal abstract bool TrayNotify(string title, string text, uint infoFlags, bool legacy);
+    /// <summary>Whether the icon is in the notification area. Callable from any thread.</summary>
+    internal abstract bool TrayShown { get; }
     internal abstract void TraySetIcon(byte[]? ico);
     internal abstract void TrayRemove();
     /// <summary>For tests: the icon set, how often the notification area accepted one, and whether the icon is shown.</summary>

@@ -628,8 +628,9 @@ internal sealed unsafe partial class CocoaHost
         var right = e != 0 && (Send(e, "type") == 4 || (Send(e, "modifierFlags") & (1 << 18)) != 0); // NSEventTypeRightMouseUp, or Control-click
         if (right) events?.TrayMenu(); else events?.TrayClicked();
     }
-    internal override void TrayNotify(string title, string text) => MacNotifications.ShowSimple(title, text);
-    internal override void TrayNotify(string title, string text, uint infoFlags, bool legacy) => TrayNotify(title, text);
+    internal override bool TrayShown => statusItem != 0;
+    internal override bool TrayNotify(string title, string text) { MacNotifications.ShowSimple(title, text); return true; }
+    internal override bool TrayNotify(string title, string text, uint infoFlags, bool legacy) => TrayNotify(title, text);
 
     // The Dock icon shows progress and badges for the application.
     internal override void SetProgress(ProgressState state, double? value) => MacDesktop.DockProgress(state, value);

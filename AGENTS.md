@@ -29,6 +29,7 @@ $env:PATH = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer;" + $env
 dotnet build Helix.slnx -c Debug                 # warnings are errors
 dotnet run --project tests/Helix.Tests
 ./scripts/embed-bridge.ps1 -Check; ./scripts/generate-webview-abi.ps1 -Check
+./scripts/test-hidden.ps1                       # after changing hidden.ps1
 ./scripts/window-tests.ps1                      # opens windows, dialogs, a tray icon; uses the clipboard briefly
 ./scripts/publish.ps1                           # AOT; writes artifacts/size-report.json
 ./scripts/smoke.ps1; ./scripts/smoke.ps1 -Resize

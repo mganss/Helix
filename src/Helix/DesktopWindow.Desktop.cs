@@ -259,10 +259,13 @@ public sealed partial class DesktopWindow : IWindowEvents
     public TrayIcon AddTrayIcon(string tooltip)
     {
         if (tray is not null) throw new InvalidOperationException("The window already has a tray icon.");
-        tray = new TrayIcon(this, tooltip);
-        OnHost(host => host.TrayAdd(tooltip));
-        return tray;
+        var icon = tray = new TrayIcon(this, tooltip);
+        OnHost(host => { host.TrayAdd(tooltip); icon.Added = true; });
+        return icon;
     }
+    internal bool IsTrayShown(TrayIcon icon) => tray == icon && icon.Added && handle != 0 && Host.TrayShown;
+    /// <summary>For tests, on Windows: replaces the notification area's answer to the next adds.</summary>
+    internal void SimulateTrayArea(bool? accepts) => OnHost(host => ((WindowsHost)host).TrayAreaForTest = accepts);
     /// <summary>For tests: the host's tray icon state.</summary>
     internal (nint Icon, int Applied, bool Shown) TrayState => handle == 0 ? default : Host.TrayState;
     /// <summary>For tests on Linux: what the X11 window manager reports for the window, or null under Wayland.</summary>
@@ -471,6 +474,7 @@ public sealed partial class DesktopWindow : IWindowEvents
         Guard(() => { if (Host.TrackMenu(icon.Menu, tray: true) is { } chosen) RunEvent(() => icon.OnMenu(chosen)); });
     }
     void IWindowEvents.TrayNotificationClicked() { if (tray is { } icon) Guard(() => RunEvent(icon.OnNotificationClick)); }
+    void IWindowEvents.TrayShownChanged() { if (tray is { HandlesShownChanged: true } icon) Guard(() => RunEvent(icon.OnShownChanged)); }
     bool IWindowEvents.HotKey(int id)
     {
         if (!hotKeys.TryGetValue(id, out var pressed)) return false;

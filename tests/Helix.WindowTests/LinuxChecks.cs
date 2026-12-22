@@ -171,6 +171,9 @@ internal static class LinuxChecks
             Skip("global hotkeys", "Wayland gives apps no key grabs");
         }
         Skip("message boxes, file dialogs and popup menus", "they wait for a person; see --manual");
+        using (var tray = window.AddTrayIcon("Helix window tests"))
+            if (tray.IsShown || tray.ShowNotification("Helix", "Nowhere to show this."))
+                throw new InvalidOperationException("Linux has no tray icons, so none may report itself shown or notifying.");
         Skip("tray icons", "not available on Linux");
     }
 

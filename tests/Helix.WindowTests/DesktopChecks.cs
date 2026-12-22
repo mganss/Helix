@@ -500,6 +500,34 @@ internal static class DesktopChecks
         try { tray.Icon = [1, 2, 3]; throw new InvalidOperationException("Data that is not an .ico file was accepted as a tray icon."); }
         catch (ArgumentException) { }
         tray.Dispose();
+        if (tray.IsShown) throw new InvalidOperationException("A disposed tray icon is shown.");
+
+        // Without a notification area the icon is not shown and nothing throws; a new taskbar brings it.
+        step("Tray icon added without a taskbar, then with one");
+        window.SimulateTrayArea(true);
+        var earlier = window.AddTrayIcon("Helix window tests");
+        await Until(() => earlier.IsShown, "Tray icon added");
+        earlier.Dispose();
+        window.SimulateTrayArea(false);
+        var late = window.AddTrayIcon("Helix window tests"); // From this thread, so the removal and the add are still queued.
+        var changes = 0;
+        late.IsShownChanged += () => changes++;
+        if (late.IsShown || late.ShowNotification("Helix", "Nowhere to show this."))
+            throw new InvalidOperationException("A tray icon that was not added reports itself shown or notifying.");
+        var taskbarCreated = RegisterWindowMessage("TaskbarCreated");
+        window.SimulateTrayArea(true);
+        PostMessage(main, taskbarCreated, 0, 0);
+        await Until(() => late.IsShown && changes == 1, "Tray icon added when the taskbar was created");
+        window.SimulateTrayArea(false);
+        PostMessage(main, taskbarCreated, 0, 0);
+        await Until(() => !late.IsShown && changes == 2, "Tray icon lost with the taskbar");
+        window.SimulateTrayArea(null);
+        if (!InputDesktop.Skip("the tray icon on a real taskbar"))
+        {
+            PostMessage(main, taskbarCreated, 0, 0);
+            await Until(() => late.IsShown, "Tray icon added to the taskbar");
+        }
+        late.Dispose();
 
         // A second launch forwards its arguments and exits.
         step("A second launch forwards its arguments and exits");

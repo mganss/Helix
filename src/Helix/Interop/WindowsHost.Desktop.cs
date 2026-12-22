@@ -13,7 +13,9 @@ internal sealed unsafe partial class WindowsHost
     [ThreadStatic] private static int openTopLevel;
     private bool topLevel;
     private string? instanceProperty;
-    private bool trayAdded;
+    private bool trayAdded, trayWanted;
+    /// <summary>For tests: whether the notification area accepts the icon; null asks Windows.</summary>
+    internal bool? TrayAreaForTest;
     private string trayTooltip = "";
     private nint trayIcon;
     private int trayIconsApplied;
@@ -241,11 +243,22 @@ internal sealed unsafe partial class WindowsHost
     internal override void TrayAdd(string tooltip)
     {
         trayTooltip = tooltip;
+        trayWanted = true;
         var data = TrayData(0x87); // NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP (version 4 hides the tooltip without it)
-        trayAdded = ShellNotifyIcon(0, ref data) != 0;
+        trayAdded = TrayAreaForTest ?? ShellNotifyIcon(0, ref data) != 0;
         data.Version = 4;
         if (trayAdded) ShellNotifyIcon(4, ref data); // NOTIFYICON_VERSION_4 events
     }
+    // A taskbar was created: Explorer restarted, or the first add came before there was one.
+    private void TrayRestore()
+    {
+        var shown = trayAdded;
+        var data = TrayData(0);
+        ShellNotifyIcon(2, ref data); // Windows also sends this when the DPI changes, with the icon still there.
+        TrayAdd(trayTooltip);
+        if (shown != trayAdded) events?.TrayShownChanged();
+    }
+    internal override bool TrayShown => trayAdded;
     internal override void TrayUpdate(string tooltip)
     {
         trayTooltip = tooltip;
@@ -254,19 +267,19 @@ internal sealed unsafe partial class WindowsHost
         ShellNotifyIcon(1, ref data);
     }
     // NIIF_USER | NIIF_LARGE_ICON: the notification shows the app's icon, which since Vista comes from hBalloonIcon.
-    internal override void TrayNotify(string title, string text) => TrayNotify(title, text, 0x4 | 0x20, legacy: false);
+    internal override bool TrayNotify(string title, string text) => TrayNotify(title, text, 0x4 | 0x20, legacy: false);
     /// <summary>infoFlags: NIIF_* (0 none, 1 info, 4 user icon, 0x20 large). legacy: send it as a pre-Vista icon (version 0),
     /// as Windows Forms does. For diagnosing notifications that do not appear.</summary>
-    internal override void TrayNotify(string title, string text, uint infoFlags, bool legacy)
+    internal override bool TrayNotify(string title, string text, uint infoFlags, bool legacy)
     {
-        if (!trayAdded) throw new InvalidOperationException("The tray icon is not shown; notifications come from it.");
+        if (!trayAdded) return false;
         var data = TrayData(0x10); // NIF_INFO
         Copy(title, data.InfoTitle, 64);
         Copy(text, data.Info, 256);
         data.InfoFlags = infoFlags;
         if ((infoFlags & 0x4) != 0) data.BalloonIcon = largeIcon != 0 ? largeIcon : LoadIcon(0, 32512);
         if (legacy) { var version = TrayData(0); version.Version = 0; ShellNotifyIcon(4, ref version); data.Version = 10000; } // uTimeout
-        try { if (ShellNotifyIcon(1, ref data) == 0) throw new InvalidOperationException("Windows did not accept the notification."); }
+        try { return ShellNotifyIcon(1, ref data) != 0; }
         finally { if (legacy) { var version = TrayData(0); version.Version = 4; ShellNotifyIcon(4, ref version); } }
     }
     /// <summary>Shows an icon made from .ico file contents, or the window's small icon for null.</summary>
@@ -282,6 +295,7 @@ internal sealed unsafe partial class WindowsHost
     internal override void TrayRemove()
     {
         if (trayIcon != 0) { DestroyIcon(trayIcon); trayIcon = 0; }
+        trayWanted = false;
         if (!trayAdded) return;
         var data = TrayData(0);
         ShellNotifyIcon(2, ref data);
