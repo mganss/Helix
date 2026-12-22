@@ -494,7 +494,8 @@ internal static class DesktopChecks
         await Until(() => window.TrayState.Icon != first && window.TrayState.Icon != 0, "Replaced tray icon");
         if (IconCenter(window.TrayState.Icon) is var (width2, color2) && (width2 != small || color2 != 0xFF2B6CC4))
             throw new InvalidOperationException($"The replaced tray icon is {width2} px with centre {color2:X8}; expected a {small} px blue image.");
-        if (window.TrayState.Shown && window.TrayState.Applied != applied + 2) throw new InvalidOperationException("The notification area did not accept the tray icons.");
+        // The host sets the icon before the notification area answers, so the count can follow.
+        if (window.TrayState.Shown) await Until(() => window.TrayState.Applied == applied + 2, "The notification area accepting both tray icons");
         tray.Icon = null;
         await Until(() => window.TrayState.Icon == 0, "Window icon back in the tray");
         try { tray.Icon = [1, 2, 3]; throw new InvalidOperationException("Data that is not an .ico file was accepted as a tray icon."); }

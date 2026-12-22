@@ -66,7 +66,7 @@ jobs:
           /o:"mganss-github"
           /d:sonar.host.url="https://sonarcloud.io"
           /d:sonar.token="$env:SONAR_TOKEN"
-          /d:sonar.cs.vscoveragexml.reportsPaths="${{ github.workspace }}/coverage.xml"
+          /d:sonar.cs.vscoveragexml.reportsPaths="${{ github.workspace }}/coverage*.xml"
           /s:"${{ github.workspace }}/SonarQube.Analysis.xml"
 
       - name: Build
@@ -79,6 +79,17 @@ jobs:
       - name: Managed checks with coverage
         if: env.SONAR == '1'
         run: dotnet-coverage collect "dotnet run --project tests/Helix.Tests --no-build" -f xml -o coverage.xml
+
+      # On the runner's own desktop, which takes real input. Not through hidden.ps1: the find bar does not open there.
+      - name: Window tests
+        if: env.SONAR != '1'
+        timeout-minutes: 10
+        run: dotnet run --project tests/Helix.WindowTests --no-build
+
+      - name: Window tests with coverage
+        if: env.SONAR == '1'
+        timeout-minutes: 10
+        run: dotnet-coverage collect "dotnet run --project tests/Helix.WindowTests --no-build" -f xml -o coverage-window.xml
 
       - name: SonarScanner end
         if: env.SONAR == '1'

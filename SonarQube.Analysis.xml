@@ -3,7 +3,9 @@
      contradict a deliberate choice in Helix rather than point at a defect. Fix what the remaining rules report instead. -->
 <SonarQubeAnalysisProperties xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.sonarsource.com/msbuild/integration/2015/1">
   <Property Name="sonar.exclusions">artifacts/**,docs/**,tests/**,**/*.g.cs</Property>
-  <Property Name="sonar.coverage.exclusions">samples/**,tests/**,tools/**,templates/**,scripts/**,**/Program.cs</Property>
+  <!-- Coverage comes from the managed checks and window tests on Windows. The Linux and macOS hosts are tested by the window
+       tests on those systems, and the JavaScript in the browser, so neither is measured here. -->
+  <Property Name="sonar.coverage.exclusions">samples/**,tests/**,tools/**,templates/**,scripts/**,assets/**,**/Program.cs,**/*.js,src/Helix/Interop/Linux/**,src/Helix/Interop/Mac/**</Property>
   <Property Name="sonar.issue.ignore.multicriteria">unsafe,ternary,jsternary,complexity,jscomplexity,literals,oneline,jsoneline,linq,assignment,jsassignment,counter,parameters,uris,emptycatch,ignoredexception,emptymethod,staticfield,shadowstruct,nativewrapper,nativeoom,cancel,hooks,dataset,copies,psnot,dropeffect,comfailure,probeconsole,hotreload,events,lambdaparam,mutex,vtable,vtable2,samplerandom,samplecounter,minimalcsp,samplejsvoid,sampleregex,messagehandler,lifetime,refstruct,hostdispose,windowdrag,ariaroles,insertbefore,keyboardpanels,contrast</Property>
 
   <!-- The hosts call native APIs through unsafe code by design. -->
