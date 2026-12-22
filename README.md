@@ -10,9 +10,9 @@
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=mganss_Helix&metric=coverage)](https://sonarcloud.io/dashboard?id=mganss_Helix)
 [![Sonarcloud Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=mganss_Helix&metric=alert_status)](https://sonarcloud.io/dashboard?id=mganss_Helix)
 [![net10.0](https://img.shields.io/badge/net-10.0-brightgreen.svg)](https://dotnet.microsoft.com/download/dotnet/10.0)
-[![Windows x64](https://img.shields.io/badge/Windows-x64-blue.svg)](docs/usage.md#requirements)
-[![Linux x64](https://img.shields.io/badge/Linux-x64-blue.svg)](docs/usage.md#linux)
-[![macOS x64](https://img.shields.io/badge/macOS-x64-blue.svg)](docs/usage.md#macos)
+[![Windows x64 and arm64](https://img.shields.io/badge/Windows-x64%20%7C%20arm64-blue.svg)](docs/usage.md#requirements)
+[![Linux x64 and arm64](https://img.shields.io/badge/Linux-x64%20%7C%20arm64-blue.svg)](docs/usage.md#linux)
+[![macOS x64 and arm64](https://img.shields.io/badge/macOS-x64%20%7C%20arm64-blue.svg)](docs/usage.md#macos)
 [![Native AOT](https://img.shields.io/badge/Native%20AOT-yes-brightgreen.svg)](#features)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 

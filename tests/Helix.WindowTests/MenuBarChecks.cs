@@ -135,11 +135,11 @@ internal static class MenuBarChecks
             // which includes invisible resize borders.
             step = "The system menu of a system frame opens inside the visible frame";
             PostMessage(hwnd, 0x112, 0xF100, ' '); // WM_SYSCOMMAND SC_KEYMENU with Space, as Alt+Space is forwarded
-            var systemMenu = await Until(() => FindWindow("#32768", null), "System menu");
+            var systemMenu = await Until(VisibleMenu, "System menu");
             await Task.Delay(200);
             var (menuRect, frame) = SystemMenuAndFrame(systemMenu, hwnd);
             PostMessage(systemMenu, 0x100, 0x1B, 0);
-            await Until(() => FindWindow("#32768", null) == 0, "System menu closing");
+            await Until(() => VisibleMenu() == 0, "System menu closing");
             // With menus set to open to the left of the hand (MenuDropAlignment, the right-handed pen setting), Windows sometimes
             // lines up the menu's right edge with the caption icon instead, then clamps it at the screen edge; in about half the
             // runs here, from the moment the window opens. Notepad and a fresh Helix window never did. Only the top is checked then.
@@ -177,6 +177,8 @@ internal static class MenuBarChecks
         for (var i = 0; i < 100; i++) { if (value() is var found && found != 0) return found; await Task.Delay(50); }
         throw new InvalidOperationException(what + " did not appear.");
     }
+    // Windows keeps menu windows around hidden, at 0,0, so only a visible one is the open menu.
+    private static nint VisibleMenu() => FindWindow("#32768", null) is var menu && menu != 0 && IsWindowVisible(menu) != 0 ? menu : 0;
     private static bool InMenuMode(uint thread)
     {
         var info = new GuiThreadInfo { Size = Marshal.SizeOf<GuiThreadInfo>() };
@@ -275,6 +277,7 @@ internal static class MenuBarChecks
     [StructLayout(LayoutKind.Sequential)] private struct MenuItemInfo { internal int Size; internal uint Mask, Type, State, Id; internal nint SubMenu, Checked, Unchecked; internal nuint Data; internal nint TypeData; internal uint Cch; internal nint Item; }
     [StructLayout(LayoutKind.Sequential)] private struct GuiThreadInfo { internal int Size; internal uint Flags; internal nint Active, Focus, Capture, MenuOwner, MoveSize, Caret; internal Rect CaretRect; }
     [StructLayout(LayoutKind.Sequential)] private struct BitmapHeader { public int Size, Width, Height; public ushort Planes, BitCount; public int Compression, SizeImage, XPels, YPels, Used, Important; }
+    [DllImport("user32.dll")] private static extern int IsWindowVisible(nint window);
     [DllImport("user32.dll", EntryPoint = "FindWindowW", CharSet = CharSet.Unicode)] private static extern nint FindWindow(string? className, string? title);
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] private static extern int SystemParametersInfo(uint action, uint param, ref int value, uint flags);
     [DllImport("user32.dll")] private static extern nint GetMenu(nint window);

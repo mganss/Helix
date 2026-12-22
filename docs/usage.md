@@ -20,19 +20,19 @@ This guide covers everything an app built with Helix uses: views, bindings, even
 
 Windows:
 
-- Windows 10 or 11, x64
+- Windows 10 or 11, x64 or arm64
 - The latest [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Apps from the template treat warnings as errors, so an SDK with a known vulnerability fails the build with NU1903; update the SDK rather than turn the warning off
 - The [Evergreen WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 11 and current Windows 10 already include. Users of your app need it too.
 - For Native AOT publishing: Visual Studio or the Build Tools with the **Desktop development with C++** workload, which provides the native linker and Windows SDK that .NET Native AOT uses. Helix itself has no C++ code.
 
 Linux (see [Linux](#linux)):
 
-- x64, with GTK 4.10 or later and the WebKitGTK 6.0 API (WebKitGTK 2.40 or later): Ubuntu 24.04 and later, Debian 13, Fedora 39 and later. These are the newest versions any function Helix calls needs, by the GObject Introspection data. Users of your app need the runtime packages, `libgtk-4-1` and `libwebkitgtk-6.0-4` on Debian and Ubuntu.
+- x64 or arm64, with GTK 4.10 or later and the WebKitGTK 6.0 API (WebKitGTK 2.40 or later): Ubuntu 24.04 and later, Debian 13, Fedora 39 and later. These are the newest versions any function Helix calls needs, by the GObject Introspection data. Users of your app need the runtime packages, `libgtk-4-1` and `libwebkitgtk-6.0-4` on Debian and Ubuntu.
 - The .NET 10 SDK, and for Native AOT publishing `clang` and `zlib1g-dev`.
 
 macOS (see [macOS](#macos)):
 
-- macOS 14 or later. AppKit and WebKit come with the system, so users of your app need nothing else. Tested on x64; Apple silicon (arm64) builds but is untested.
+- macOS 14 or later. AppKit and WebKit come with the system, so users of your app need nothing else. On Intel (x64) or Apple silicon (arm64).
 - The .NET 10 SDK, and for Native AOT publishing the Xcode Command Line Tools (`xcode-select --install`); the full Xcode app is not needed.
 
 ### Create an app
@@ -86,7 +86,7 @@ A `helix` app looks like this:
 ### Publish
 
 ```powershell
-dotnet publish MyApp -c Release -r win-x64
+dotnet publish MyApp -c Release -r win-x64      # or win-arm64
 ```
 
 This produces a Native AOT executable of about 1.5 MB. Ship `WebView2Loader.dll` beside it. If the WebView2 Runtime is missing on the user's computer, `Run` throws `WebView2RuntimeNotFoundException` with the download link. PDBs are for debugging and are not needed at run time.
@@ -94,7 +94,7 @@ This produces a Native AOT executable of about 1.5 MB. Ship `WebView2Loader.dll`
 On Linux, publish on Linux (Native AOT does not cross-compile between operating systems):
 
 ```bash
-dotnet publish MyApp -c Release -r linux-x64
+dotnet publish MyApp -c Release -r linux-x64    # or linux-arm64
 ```
 
 The executable (about 1.9 MB for the template app) is all you ship; GTK and WebKitGTK come from the distribution. A missing GTK or WebKitGTK throws `BrowserEngineNotFoundException`, the base class of `WebView2RuntimeNotFoundException`, so one `catch` covers both. The binary needs the glibc of the machine that built it or a newer one, so publish on the oldest distribution you support.
@@ -579,7 +579,7 @@ The macOS host is an AppKit window with a WKWebView, written like the others: C#
 
 ## Limitations
 
-- Packaging targets **Windows x64**, **Linux x64** and **macOS x64**. Linux ARM64 and macOS on Apple silicon are untested.
+- Helix targets **Windows**, **Linux** and **macOS** on **x64** and **arm64**, all tested in CI; 32-bit x86 is not supported. The package and the template are tested on Windows x64 only.
 - One blocking `Run` call runs a UI thread's windows: its own, any number of top-level windows opened with `Open()`, and owned windows.
 - The reconciler is small, not a full virtual DOM: custom elements with internal state may need more work.
 - Full screen reader and high-contrast audits have not been done.

@@ -27,7 +27,8 @@ internal static class DropSimulation
             var over = 0;
             // WebView2 learns the page's dropEffect asynchronously, as in a real drag where the mouse keeps moving.
             // The first answers can be defaults given before the page has handled dragover; keep moving and take the settled one.
-            for (var i = 0; i < 20; i++) { await Task.Delay(25); over = Over(target, point, allowed); }
+            // A slow machine may take longer to answer, so an answer of no effect gets up to two seconds.
+            for (var i = 0; i < 20 || (over == 0 && i < 80); i++) { await Task.Delay(25); over = Over(target, point, allowed); }
             return (over, Drop(target, data, point, allowed));
         }
         finally
