@@ -76,9 +76,14 @@ internal static class Program
             {
                 await window.Ready.WaitAsync(TimeSpan.FromSeconds(20));
 
-                // The first page has keyboard focus without a focus ring. Ready comes before the window moves focus into the page.
-                await Task.Delay(500);
+                // At Ready the window is shown and has given the page its focus: without a focus ring, and not taking it back from
+                // an element the app focuses then.
+                if (!window.IsVisible) throw new InvalidOperationException("Ready completed before the window was shown.");
                 await Expect("document.activeElement === document.body && !document.querySelector(':focus-visible')", "true");
+                await Script("document.getElementById('search').focus()");
+                await Task.Delay(500);
+                await Expect("document.activeElement.id", "\"search\"");
+                await Script("document.getElementById('search').blur()");
 
                 if (windows) await DesktopChecks.CheckClientSize(window);
                 if (args.Contains("--client-size-only")) return;

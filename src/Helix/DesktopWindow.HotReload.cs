@@ -57,7 +57,7 @@ public sealed partial class DesktopWindow
         lock (changed) { paths = [.. changed]; changed.Clear(); }
         if (paths.Length > 0) Enqueue(_ =>
         {
-            if (ready.Task.IsCompletedSuccessfully) Post(w =>
+            if (connected.Task.IsCompletedSuccessfully) Post(w =>
             {
                 w.WriteString("kind", "assets");
                 w.WriteStartArray("paths");

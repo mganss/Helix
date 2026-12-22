@@ -26,7 +26,7 @@ Rules that prevent most bugs:
 - **Write the lambda's parameter type** in `Bind`: `(string v) =>`, `(bool v) =>`. An untyped lambda can match several overloads.
 - **Give repeated and interactive elements a stable `id` or `data-key`**, so focus, selection and scroll survive renders.
 - **Focus or scroll from C#, not script:** inside a handler, `window.AfterRender.Focus("search")`, `.ScrollIntoView("row-7")` or `.ScrollToEnd("log")` applies after its render, so the element may be new.
-- From background tasks, await `window.Ready`, then use `await window.InvokeAsync(() => page.Reload())` to change state on the UI thread and render. Async callbacks work too.
+- For startup work and from background tasks, await `window.Ready` (first page loaded, window shown; set startup focus with `ExecuteScriptAsync`), then use `await window.InvokeAsync(() => page.Reload())` to change state on the UI thread and render. Async callbacks work too.
 - **Long work goes in async handlers** that take the token: `window.On("import", async (e, token) => { state.Busy = true; await window.RefreshAsync(); ... })`. Different handlers run concurrently; repeated calls of one handler run in order. Add `concurrency: ActionConcurrency.IgnoreWhileRunning` to drop clicks while it runs.
 - **Searches and previews use `OnLatest`:** `window.OnLatest("search", (e, token) => service.SearchAsync(e["q"], token), r => state.Results = r, refresh: "results")`. Only the newest result applies and renders; the loader must not change state.
 - **Don't name a lambda parameter `_` if the body uses `_ =` as a discard.** Inside the lambda, `_` is then the parameter.

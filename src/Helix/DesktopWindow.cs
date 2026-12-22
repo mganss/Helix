@@ -140,9 +140,13 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
     private Testing.HelixTestSession? headless;
     private readonly bool debug = options.ResolveDebug();
     private bool hasRun;
+    private readonly TaskCompletionSource connected = new(); // The page's bridge has said ready.
     private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    /// <summary>Completes when the page has loaded and its bridge is connected; cancelled when the window closes first.</summary>
+    private bool pageLoaded;
+    /// <summary>Completes when the first page has loaded, its bridge is connected and the window is shown (unless it starts
+    /// hidden) with keyboard focus given to the page; cancelled when the window closes first. Use it for startup work.</summary>
     public Task Ready => ready.Task;
+    private void CompleteReady() { if (pageLoaded && connected.Task.IsCompletedSuccessfully) ready.TrySetResult(); }
     /// <summary>Exceptions from handlers, renders and the page (<see cref="HelixScriptException"/>). Without a subscriber they are written to stderr.</summary>
     public event Action<Exception>? UnhandledException;
     /// <summary>Page <c>console</c> output (level: log, info, warn, error, debug), in <see cref="WindowOptions.Debug"/> mode.
@@ -361,7 +365,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
             pendingSignals = new(StringComparer.Ordinal);
             signalsScheduled = false;
         }
-        if (ready.Task.IsCompletedSuccessfully) PostSignals(values);
+        if (connected.Task.IsCompletedSuccessfully) PostSignals(values);
     }
     private void PostSignals(Dictionary<string, JsonValue> values)
     {
@@ -465,7 +469,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         try
         {
             // In debug mode the page shows C# failures too, so they are seen where they happen.
-            if (debug && exception is not HelixScriptException && ready.Task.IsCompletedSuccessfully)
+            if (debug && exception is not HelixScriptException && connected.Task.IsCompletedSuccessfully)
                 Post(w => { w.WriteString("kind", "overlay"); w.WriteString("text", exception.ToString()); });
             if (UnhandledException is { } handler) { handler(exception); return; }
             // Without a subscriber, errors must still be visible to whoever runs the app.
@@ -485,7 +489,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
             if (!fromPage)
             {
                 hostDiagnostics.Add(diagnostic);
-                if (ready.Task.IsCompletedSuccessfully) PostDiagnostic(diagnostic);
+                if (connected.Task.IsCompletedSuccessfully) PostDiagnostic(diagnostic);
             }
             if (Diagnostic is { } handler) { handler(diagnostic); return; }
             var text = "Helix: " + diagnostic + Environment.NewLine;
@@ -584,7 +588,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
                 case "ready":
                     // A second ready is a reloaded page (a changed script under hot reload, or a reload from the dev tools). It
                     // shows the first render's markup, so it renders again after the reply.
-                    var reloaded = !ready.TrySetResult();
+                    var reloaded = !connected.TrySetResult();
                     if (reloaded) { pageTrace = false; FlushAwaitingPage(); } // The old page's buffer and reports are gone.
                     Post(w =>
                     {
@@ -605,6 +609,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
                     foreach (var reported in hostDiagnostics) PostDiagnostic(reported);
                     foreach (var (key, refresh) in actionRefresh) if (refresh.Region is { } region) CheckRegion(region, action: key);
                     foreach (var (key, refresh) in bindingRefresh) if (refresh.Region is { } region) CheckRegion(region, binding: key);
+                    CompleteReady(); // After what was waiting for the page has been posted to it.
                     if (reloaded || pendingPage is not null || pendingRegions.Count > 0) await RequestRender();
                     break;
                 case "diagnostic":
@@ -694,7 +699,7 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
             pendingRegions[region] = completion = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         // WebView2 rejects messages until the page has loaded (E_PENDING), so a render requested before then, such as one after
         // a notification click that started the app, waits for the page's ready message.
-        if (!rendering && (ready.Task.IsCompletedSuccessfully || handle == 0)) _ = RenderLoop();
+        if (!rendering && (connected.Task.IsCompletedSuccessfully || handle == 0)) _ = RenderLoop();
         return completion.Task;
     }
     private async Task RenderLoop()

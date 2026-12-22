@@ -174,6 +174,7 @@ testWindow.On("fail", _ => throw new InvalidOperationException("boom"));
 testWindow.UnhandledException += _ => { };
 var session = Helix.Testing.HelixTestSession.Start(testWindow);
 Check(session.Html.Contains("<h1>Hello, world.</h1>"), "A test session starts with the first render.");
+Check(testWindow.Ready.IsCompletedSuccessfully, "A window in a test session is ready.");
 session.Bind("name", "Ada");
 session.Invoke("add", new Dictionary<string, string> { ["by"] = "2" });
 Check(session.Html.Contains("<h1>Hello, Ada.</h1><p>2</p>") && model.Progress.SequenceEqual([2]) && session.Signals["count"].GetInt32() == 2,

@@ -373,6 +373,7 @@ public sealed partial class DesktopWindow : IWindowEvents
     {
         Begin();
         headless = session;
+        pageLoaded = true; // There is no window to load it in.
         return RenderPageHtmlAsync().GetAwaiter().GetResult();
     }
     internal Task<string> RenderPageForTestAsync() => RenderPageHtmlAsync();
@@ -422,6 +423,7 @@ public sealed partial class DesktopWindow : IWindowEvents
         context?.Remove(this);
         stopHotReload?.Invoke();
         lifetime.Cancel();
+        connected.TrySetCanceled(lifetime.Token);
         ready.TrySetCanceled(lifetime.Token);
         // Renders still waiting for the page never run; their callers see the window close.
         pendingPage?.TrySetCanceled(lifetime.Token);
@@ -466,6 +468,7 @@ public sealed partial class DesktopWindow : IWindowEvents
         catch (Exception e) { Report(e); }
         return true;
     }
+    void IWindowEvents.Loaded() { pageLoaded = true; CompleteReady(); }
     void IWindowEvents.SecondInstance(string[] args) => Enqueue(_ => RunEvent(() => SecondInstance?.Invoke(args)), null);
     void IWindowEvents.TrayClicked() { if (tray is { } icon) Guard(() => RunEvent(icon.OnClick)); }
     void IWindowEvents.TrayMenu()

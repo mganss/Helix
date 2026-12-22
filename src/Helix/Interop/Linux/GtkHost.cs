@@ -407,6 +407,7 @@ internal sealed unsafe partial class GtkHost : WindowHost
             if (!host.StartHidden) gtk_window_present(host.window);
             gtk_widget_grab_focus(host.view);
             host.WindowState(); host.ClientSize();
+            host.events?.Loaded();
         }
         catch (Exception exception) { host.OnError(exception); }
     }

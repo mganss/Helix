@@ -5,6 +5,8 @@ internal interface IWindowEvents
 {
     /// <summary>The user or the app asked the window to close; false keeps it open.</summary>
     bool Closing();
+    /// <summary>The page finished loading: the window is shown, unless it starts hidden, and the page has the focus.</summary>
+    void Loaded();
     void SecondInstance(string[] args);
     void TrayClicked();
     void TrayMenu();

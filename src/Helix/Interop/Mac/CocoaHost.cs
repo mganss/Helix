@@ -516,6 +516,7 @@ internal sealed unsafe partial class CocoaHost : WindowHost
         Send(window, "makeFirstResponder:", view);
         if (!StartHidden && !shown) Show(ShowNormal);
         PlaceButtons(); WindowState(); ClientSize();
+        events?.Loaded();
     }
     private void NavigationFailed(nint error)
     {
