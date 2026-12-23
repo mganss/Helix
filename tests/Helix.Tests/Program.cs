@@ -26,6 +26,7 @@ Check(!first.Contains("<script>"), "Razor expressions must be HTML encoded.");
 Check(first.Contains("&quot;&gt;&lt;script&gt;"), "Attribute delimiters must be encoded.");
 Check(!first.Contains(" disabled="), "False boolean attributes must be omitted.");
 Check(first.Contains("data-state=\"False\""), "data-* attributes must preserve false values.");
+Check(first.Contains("<img alt=\"\" data-empty=\"\">"), "Attributes written as empty must stay.");
 Check(first == await view.RenderAsync(), "Reusing a view must not append to previous output.");
 Check((await new Encoding { Text = "ok", Disabled = true }.RenderAsync()).Contains("disabled=\"disabled\""), "True boolean attributes use the attribute name.");
 var composed = await new Content().RenderAsync();

@@ -94,7 +94,9 @@ public abstract class RazorView
         attributeSuffix = suffix;
         attributePrefix = prefix;
         attributeName = name;
-        attributeStarted = false;
+        // Without values (alt="") no WriteAttributeValue follows to start it.
+        attributeStarted = count == 0;
+        if (attributeStarted) output.Append(prefix);
     }
     private string attributePrefix = "", attributeName = "";
     private bool attributeStarted;
