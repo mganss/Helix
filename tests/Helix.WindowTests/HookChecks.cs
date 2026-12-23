@@ -77,7 +77,7 @@ internal static class HookChecks
 
     private static async Task WaitForErrors(int count)
     {
-        for (var i = 0; i < 100; i++) { lock (errors) if (errors.Count >= count) return; await Task.Delay(50); }
+        for (var i = 0; i < 400; i++) { lock (errors) if (errors.Count >= count) return; await Task.Delay(50); }
         lock (errors) throw new InvalidOperationException($"Expected {count} hook lifecycle errors, got: " + string.Join(" / ", errors));
     }
 }

@@ -100,10 +100,21 @@ internal static class NativeInput
         SetForegroundWindow(window);
         SystemKey(0x12, down: false);
         if (GetForegroundWindow() == window) return;
-        var title = new char[256];
-        var length = GetWindowText(GetForegroundWindow(), title, title.Length);
-        throw new InvalidOperationException($"Could not bring the test window to the front; '{new string(title, 0, length)}' keeps it.");
+        throw new InvalidOperationException($"Could not bring the test window to the front; {InFront()} keeps it.");
     }
+    /// <summary>The foreground window's title and process, for failure messages: keys typed for real go there.</summary>
+    internal static string InFront()
+    {
+        var window = GetForegroundWindow();
+        var title = new char[256];
+        var length = GetWindowText(window, title, title.Length);
+        GetWindowProcess(window, out var id);
+        var name = "?";
+        try { using var process = System.Diagnostics.Process.GetProcessById((int)id); name = process.ProcessName; }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { } // It has exited, or there is no foreground window.
+        return $"'{new string(title, 0, length)}' of {name}";
+    }
+    [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] private static extern uint GetWindowProcess(nint window, out uint process);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern int SetForegroundWindow(nint window);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, nint process);

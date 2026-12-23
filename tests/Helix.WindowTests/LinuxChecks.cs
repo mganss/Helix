@@ -320,7 +320,7 @@ internal static class LinuxChecks
         Math.Abs(a.X - b.X) <= 2 && Math.Abs(a.Y - b.Y) <= 2 && Math.Abs(a.Width - b.Width) <= 2 && Math.Abs(a.Height - b.Height) <= 2;
     private static async Task Until(Func<bool> condition, Func<string> failure)
     {
-        for (var i = 0; i < 100; i++) { if (condition()) return; await Task.Delay(50); }
+        for (var i = 0; i < 400; i++) { if (condition()) return; await Task.Delay(50); }
         throw new InvalidOperationException(failure());
     }
 

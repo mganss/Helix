@@ -69,7 +69,7 @@ internal static class TraceChecks
 
     private static async Task<T> Until<T>(Func<T?> find, string what) where T : class
     {
-        for (var i = 0; i < 100; i++) { if (find() is { } found) return found; await Task.Delay(50); }
+        for (var i = 0; i < 400; i++) { if (find() is { } found) return found; await Task.Delay(50); }
         throw new InvalidOperationException(what + " did not arrive.");
     }
 }

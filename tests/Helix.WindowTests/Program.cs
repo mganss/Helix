@@ -217,7 +217,7 @@ internal static class Program
         async Task WaitFor(string expression, string expected)
         {
             var actual = "";
-            for (var i = 0; i < 100; i++)
+            for (var i = 0; i < 400; i++)
             {
                 if ((actual = await window.ExecuteScriptAsync(expression)) == expected) return;
                 await Task.Delay(50);

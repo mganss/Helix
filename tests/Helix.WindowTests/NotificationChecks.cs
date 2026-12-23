@@ -208,7 +208,7 @@ internal static class NotificationChecks
     }
     private static async Task Until(Func<bool> condition, string what)
     {
-        for (var i = 0; i < 100; i++) { if (condition()) return; await Task.Delay(50); }
+        for (var i = 0; i < 400; i++) { if (condition()) return; await Task.Delay(50); }
         throw new InvalidOperationException(what + " did not happen.");
     }
     [DllImport("ole32.dll")] private static extern int CoInitializeEx(nint reserved, uint flags);

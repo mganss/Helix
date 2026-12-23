@@ -579,7 +579,7 @@ The macOS host is an AppKit window with a WKWebView, written like the others: C#
 
 ## Limitations
 
-- Helix targets **Windows**, **Linux** and **macOS** on **x64** and **arm64**, all tested in CI (on Windows arm64 without the window tests); 32-bit x86 is not supported. The package and the template are tested on Windows x64 only.
+- Helix targets **Windows**, **Linux** and **macOS** on **x64** and **arm64**, all tested in CI; 32-bit x86 is not supported. The package and the template are tested on Windows x64 only.
 - One blocking `Run` call runs a UI thread's windows: its own, any number of top-level windows opened with `Open()`, and owned windows.
 - The reconciler is small, not a full virtual DOM: custom elements with internal state may need more work.
 - Full screen reader and high-contrast audits have not been done.

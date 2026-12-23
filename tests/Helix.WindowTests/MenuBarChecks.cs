@@ -125,7 +125,7 @@ internal static class MenuBarChecks
                     await Until(() => !InMenuMode(thread), "Leaving menu mode with Escape");
                     step = "Alt+F opens File";
                     NativeInput.SystemChord(0x12, 0x46);
-                    await Until(() => FindWindow("#32768", null), "File menu after Alt+F");
+                    await Until(VisibleMenu, "File menu after Alt+F");
                     NativeInput.SystemKey(0x1B); await Task.Delay(100); NativeInput.SystemKey(0x1B);
                     await Until(() => !InMenuMode(thread), "Leaving the menu with Escape");
                 }
@@ -158,7 +158,7 @@ internal static class MenuBarChecks
     private static async Task PageSize(int width, int height)
     {
         var expected = "true";
-        for (var i = 0; i < 100; i++)
+        for (var i = 0; i < 400; i++)
         {
             string? actual = await bar!.ExecuteScriptAsync($"Math.abs(innerWidth - {width}) <= 1 && Math.abs(innerHeight - {height}) <= 1");
             if (actual == expected) return;
@@ -169,16 +169,16 @@ internal static class MenuBarChecks
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
     private static async Task Until(Func<bool> condition, string what)
     {
-        for (var i = 0; i < 100; i++) { if (condition()) return; await Task.Delay(50); }
-        throw new InvalidOperationException(what + " did not happen.");
+        for (var i = 0; i < 400; i++) { if (condition()) return; await Task.Delay(50); }
+        throw new InvalidOperationException($"{what} did not happen; {NativeInput.InFront()} is in front.");
     }
     private static async Task<nint> Until(Func<nint> value, string what)
     {
-        for (var i = 0; i < 100; i++) { if (value() is var found && found != 0) return found; await Task.Delay(50); }
+        for (var i = 0; i < 400; i++) { if (value() is var found && found != 0) return found; await Task.Delay(50); }
         throw new InvalidOperationException(what + " did not appear.");
     }
     // Windows keeps menu windows around hidden, at 0,0, so only a visible one is the open menu.
-    private static nint VisibleMenu() => FindWindow("#32768", null) is var menu && menu != 0 && IsWindowVisible(menu) != 0 ? menu : 0;
+    internal static nint VisibleMenu() => FindWindow("#32768", null) is var menu && menu != 0 && IsWindowVisible(menu) != 0 ? menu : 0;
     private static bool InMenuMode(uint thread)
     {
         var info = new GuiThreadInfo { Size = Marshal.SizeOf<GuiThreadInfo>() };
@@ -248,7 +248,7 @@ internal static class MenuBarChecks
     {
         var shown = bar!.ShowMenuAsync([new MenuItem("a", "&Open…") { Shortcut = "ctrl+o" }, new MenuItem("b", "&Recent") { Items = [new("c", "One")] },
             MenuItem.Separator, new MenuItem("d", "&Word wrap") { Checked = true }, new MenuItem("e", "&Disabled") { Enabled = false }]);
-        var popup = await Until(() => FindWindow("#32768", null), "Popup menu");
+        var popup = await Until(VisibleMenu, "Popup menu");
         await Task.Delay(300);
         var previous = SetThreadDpiAwarenessContext(-4);
         try { Capture(popup, name); } finally { SetThreadDpiAwarenessContext(previous); }

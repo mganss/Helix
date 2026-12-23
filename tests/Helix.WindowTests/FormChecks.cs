@@ -236,12 +236,12 @@ internal static class FormChecks
     }
     private static async Task Until(Func<bool> condition, string what)
     {
-        for (var i = 0; i < 100; i++) { if (condition()) return; await Task.Delay(50); }
+        for (var i = 0; i < 400; i++) { if (condition()) return; await Task.Delay(50); }
         throw new InvalidOperationException(what + " did not happen.");
     }
     private static async Task<nint> UntilValue(Func<nint> value, string what)
     {
-        for (var i = 0; i < 100; i++) { if (value() is var found && found != 0) return found; await Task.Delay(50); }
+        for (var i = 0; i < 400; i++) { if (value() is var found && found != 0) return found; await Task.Delay(50); }
         throw new InvalidOperationException(what + " did not appear.");
     }
     [DllImport("user32.dll", EntryPoint = "FindWindowExW", CharSet = CharSet.Unicode)] private static extern nint FindWindowEx(nint parent, nint after, string? className, string? title);

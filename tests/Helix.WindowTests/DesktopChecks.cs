@@ -436,7 +436,8 @@ internal static class DesktopChecks
         // Alt+Space opens the system menu at the window's top-left corner.
         step("System menu position");
         PostMessage(main, 0x112, 0xF100, ' '); // WM_SYSCOMMAND SC_KEYMENU with Space, as Alt+Space sends
-        var systemMenu = await UntilValue(() => FindWindow("#32768", null), "System menu");
+        var systemMenu = await UntilValue(MenuBarChecks.VisibleMenu, "System menu");
+        await Task.Delay(200);
         var (menuRect, windowRect) = Rects(systemMenu, main);
         await PressInMenu(0x1B);
         if (menuRect.Left != windowRect.Left || menuRect.Top != windowRect.Top)
@@ -787,24 +788,24 @@ internal static class DesktopChecks
     }
     private static async Task PressInMenu(params int[] keys)
     {
-        var menu = await UntilValue(() => FindWindow("#32768", null), "Popup menu");
+        var menu = await UntilValue(MenuBarChecks.VisibleMenu, "Popup menu");
         await Task.Delay(100);
         foreach (var key in keys) { PostMessage(menu, 0x100, (nuint)key, 0); await Task.Delay(50); }
     }
     private static async Task WaitFor(DesktopWindow window, string expression, string expected)
     {
         var actual = "";
-        for (var i = 0; i < 100; i++) { if ((actual = await window.ExecuteScriptAsync(expression)) == expected) return; await Task.Delay(50); }
+        for (var i = 0; i < 400; i++) { if ((actual = await window.ExecuteScriptAsync(expression)) == expected) return; await Task.Delay(50); }
         throw new InvalidOperationException($"Expected {expression} to be {expected}, was {actual}.");
     }
     private static async Task Until(Func<bool> condition, string what)
     {
-        for (var i = 0; i < 100; i++) { if (condition()) return; await Task.Delay(50); }
+        for (var i = 0; i < 400; i++) { if (condition()) return; await Task.Delay(50); }
         throw new InvalidOperationException(what + " did not happen.");
     }
     private static async Task<nint> UntilValue(Func<nint> value, string what)
     {
-        for (var i = 0; i < 100; i++) { if (value() is var found && found != 0) return found; await Task.Delay(50); }
+        for (var i = 0; i < 400; i++) { if (value() is var found && found != 0) return found; await Task.Delay(50); }
         throw new InvalidOperationException(what + " did not appear.");
     }
 

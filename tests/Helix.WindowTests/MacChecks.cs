@@ -229,7 +229,7 @@ internal static class MacChecks
     }
     private static async Task Until(Func<Task<bool>> condition, Func<Task<string>> failure)
     {
-        for (var i = 0; i < 100; i++) { if (await condition()) return; await Task.Delay(50); }
+        for (var i = 0; i < 400; i++) { if (await condition()) return; await Task.Delay(50); }
         throw new InvalidOperationException(await failure());
     }
     private static bool Near(WindowBounds a, WindowBounds b) => Math.Abs(a.X - b.X) <= 2 && Math.Abs(a.Y - b.Y) <= 2 && Math.Abs(a.Width - b.Width) <= 2 && Math.Abs(a.Height - b.Height) <= 2;

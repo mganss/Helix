@@ -111,8 +111,7 @@ jobs:
             artifacts/packages/*.${{ env.CI_BUILD_VERSION }}.nupkg
             artifacts/packages/*.${{ env.CI_BUILD_VERSION }}.snupkg
 
-  # The Windows host on Arm64. Packing and SonarCloud stay in the x64 job. The window tests run only there
-  # too: on this runner, real keyboard input fails now and then.
+  # The Windows host on Arm64. Packing and SonarCloud stay in the x64 job.
   windows-arm64:
     runs-on: windows-11-arm
 
@@ -130,6 +129,14 @@ jobs:
 
       - name: Managed checks
         run: dotnet run --project tests/Helix.Tests --no-build
+
+      - name: Clear the desktop for the window tests
+        shell: pwsh
+        run: ./scripts/clear-arm64-desktop.ps1
+
+      - name: Window tests
+        timeout-minutes: 10
+        run: dotnet run --project tests/Helix.WindowTests --no-build
 
       - name: Native AOT publish
         shell: pwsh

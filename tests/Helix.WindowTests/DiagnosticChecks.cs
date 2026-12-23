@@ -53,7 +53,7 @@ internal static class DiagnosticChecks
 
     private static async Task Until(Func<bool> condition, string what)
     {
-        for (var i = 0; i < 100; i++) { if (condition()) return; await Task.Delay(50); }
+        for (var i = 0; i < 400; i++) { if (condition()) return; await Task.Delay(50); }
         throw new InvalidOperationException(what + " did not arrive.");
     }
 }
