@@ -111,7 +111,8 @@ jobs:
             artifacts/packages/*.${{ env.CI_BUILD_VERSION }}.nupkg
             artifacts/packages/*.${{ env.CI_BUILD_VERSION }}.snupkg
 
-  # The Windows host on Arm64. Packing and SonarCloud stay in the x64 job.
+  # The Windows host on Arm64. Packing and SonarCloud stay in the x64 job. The window tests run only there
+  # too: on this runner, real keyboard input fails now and then.
   windows-arm64:
     runs-on: windows-11-arm
 
@@ -129,49 +130,6 @@ jobs:
 
       - name: Managed checks
         run: dotnet run --project tests/Helix.Tests --no-build
-
-      # The runner image can start with sign-in and search windows that keep the foreground, which the window tests need.
-      - name: Close the windows the runner starts with
-        shell: pwsh
-        run: |
-          Add-Type -Namespace Ci -Name Window -MemberDefinition @"
-            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
-            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
-            [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-            [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
-            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int size);
-          "@
-          $window = [IntPtr]::Zero
-          while (($window = [Ci.Window]::FindWindowEx([IntPtr]::Zero, $window, [NullString]::Value, 'Microsoft account')) -ne [IntPtr]::Zero) {
-            $owner = [uint32]0
-            $null = [Ci.Window]::GetWindowThreadProcessId($window, [ref]$owner)
-            $process = Get-Process -Id $owner -ErrorAction SilentlyContinue
-            "sign-in window $window of $($process.ProcessName) ($owner)"
-            if ($process -and $process.ProcessName -ne 'explorer') { Stop-Process -Id $owner -Force -ErrorAction Continue }
-          }
-          # Stopping the search panel's process brings the panel back later, so dismiss it with Escape, and wait until no panel
-          # has been in front for 15 s.
-          $quiet = 0
-          foreach ($attempt in 1..20) {
-            Start-Sleep 3
-            $front = [Ci.Window]::GetForegroundWindow()
-            $text = [Text.StringBuilder]::new(256)
-            $null = [Ci.Window]::GetWindowText($front, $text, 256)
-            $owner = [uint32]0
-            $null = [Ci.Window]::GetWindowThreadProcessId($front, [ref]$owner)
-            $name = (Get-Process -Id $owner -ErrorAction SilentlyContinue).ProcessName
-            "in front: '$text' of $name"
-            if ($name -in 'SearchHost', 'WWAHost', 'StartMenuExperienceHost') {
-              $quiet = 0
-              [Ci.Window]::keybd_event(0x1B, 0, 0, [UIntPtr]::Zero)
-              [Ci.Window]::keybd_event(0x1B, 0, 2, [UIntPtr]::Zero)
-            }
-            elseif (++$quiet -eq 5) { break }
-          }
-
-      - name: Window tests
-        timeout-minutes: 10
-        run: dotnet run --project tests/Helix.WindowTests --no-build
 
       - name: Native AOT publish
         shell: pwsh
