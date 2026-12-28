@@ -243,8 +243,8 @@ internal static class DesktopChecks
         catch (ArgumentOutOfRangeException) { }
 
         // Windows cannot read an overlay back, so these check that the taskbar accepted each call, and that a badge, not a
-        // cleared one, is applied again when Explorer recreates the button.
-        step("The taskbar accepts badges and gets them again when it recreates the button");
+        // cleared one, is applied again when Explorer recreates the button or the window's scaling changes.
+        step("The taskbar accepts badges and gets them again when it recreates the button or the scaling changes");
         if (!InputDesktop.Skip("taskbar badges", "a hidden desktop has no taskbar"))
         {
         var taskbarButtonCreated = RegisterWindowMessage("TaskbarButtonCreated");
@@ -256,11 +256,18 @@ internal static class DesktopChecks
         await Until(() => Volatile.Read(ref window.BadgesApplied) == 3, "Icon badge applied");
         PostMessage(main, taskbarButtonCreated, 0, 0);
         await Until(() => Volatile.Read(ref window.BadgesApplied) == 4, "Icon badge applied again for a new taskbar button");
+        ChangeScale(main);
+        await Until(() => Volatile.Read(ref window.BadgesApplied) == 5, "Icon badge applied again for a new scale");
+        window.SetBadge(3);
+        await Until(() => Volatile.Read(ref window.BadgesApplied) == 6, "Number badge applied instead of the icon");
+        ChangeScale(main);
+        await Until(() => Volatile.Read(ref window.BadgesApplied) == 7, "Number badge applied again for a new scale");
         window.SetBadge(null);
-        await Until(() => Volatile.Read(ref window.BadgesApplied) == 5, "Badge cleared");
+        await Until(() => Volatile.Read(ref window.BadgesApplied) == 8, "Badge cleared");
         PostMessage(main, taskbarButtonCreated, 0, 0);
+        ChangeScale(main);
         await Task.Delay(300);
-        if (Volatile.Read(ref window.BadgesApplied) != 5) throw new InvalidOperationException("A cleared badge was applied again.");
+        if (Volatile.Read(ref window.BadgesApplied) != 8) throw new InvalidOperationException("A cleared badge was applied again.");
         }
         try { window.SetBadge("missing.ico", "Missing"); throw new InvalidOperationException("A missing badge icon was accepted."); }
         catch (FileNotFoundException) { }
@@ -692,6 +699,12 @@ internal static class DesktopChecks
         return (rect.RootElement[0].GetDouble(), rect.RootElement[1].GetDouble());
     }
     [StructLayout(LayoutKind.Sequential)] private struct Rect { internal int Left, Top, Right, Bottom; }
+    // WM_DPICHANGED as Windows sends it, but with the window's own bounds, so that the window stays as it is.
+    private static unsafe void ChangeScale(nint window)
+    {
+        var bounds = Rects(window, window).Window;
+        SendMessage(window, 0x2E0, 96 | 96 << 16, (nint)(&bounds));
+    }
     private static (Rect Menu, Rect Window) Rects(nint menu, nint window)
     {
         var previous = SetThreadDpiAwarenessContext(-4); // Physical pixels, as the host computes them.

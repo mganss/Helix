@@ -22,6 +22,8 @@ internal interface IWindowEvents
     void SettingsChanged();
     /// <summary>The taskbar button was created again, so progress and badge must be set again.</summary>
     void TaskbarButtonCreated();
+    /// <summary>The window's scaling changed, so what is drawn for a scale, the badge, must be drawn again.</summary>
+    void ScaleChanged();
     void MenuCommand(string id);
 }
 

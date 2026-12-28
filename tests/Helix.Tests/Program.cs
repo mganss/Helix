@@ -609,7 +609,7 @@ foreach (var (badgeText, size) in OperatingSystem.IsWindows() ? new[] { ("7", 16
     // A circle in the accent colour (#0078D4 takes white text): transparent corners, an opaque middle, some white ink.
     var pixels = ShellNative.DrawBadge(badgeText, size, 0x0078D4);
     var half = size / 2;
-    var white = pixels.Count(p => p >> 24 == 255 && (p & 0xFFFFFF) == 0xFFFFFF);
+    var white = pixels.Count(p => p >> 24 == 255 && (p >> 16 & 255) >= 0xC0); // The accent has no red, so red is the share of ink.
     var accent = pixels.Count(p => p >> 24 == 255 && (p & 0xFFFFFF) == 0x0078D4);
     Check(pixels.Length == size * size && pixels[0] == 0 && pixels[size - 1] == 0 && pixels[^1] == 0, $"Badge '{badgeText}' at {size}px must have transparent corners.");
     Check(pixels[size + half] >> 24 == 255 && pixels[half * size + 1] >> 24 == 255 && white > 0 && accent > size, $"Badge '{badgeText}' at {size}px must be an accent circle with white text.");
@@ -617,7 +617,43 @@ foreach (var (badgeText, size) in OperatingSystem.IsWindows() ? new[] { ("7", 16
     Check(icon != 0, $"Badge '{badgeText}' must become an icon.");
     Helix.Interop.Win32.DestroyIcon(icon);
 }
-if (OperatingSystem.IsWindows()) Check(ShellNative.DrawBadge("7", 16, 0xFFD700).Any(p => p >> 24 == 255 && (p & 0xFFFFFF) == 0), "A light accent must take black text.");
+// 99+ must stay legible at every taskbar scale: both nines keep an open loop, that is, a background area closed in by ink.
+foreach (var size in OperatingSystem.IsWindows() ? new[] { 16, 20, 24, 28, 32, 40, 48 } : [])
+{
+    Check(ClosedAreas(ShellNative.DrawBadge("99+", size, 0x0078D4), size) >= 2, $"Badge '99+' at {size}px must show the loops of both nines.");
+    foreach (var label in new[] { "7", "42", "99+" })
+    {
+        var (x, y) = InkOffset(ShellNative.DrawBadge(label, size, 0x0078D4), size);
+        Check(Math.Abs(x) < 0.35 && Math.Abs(y) < 0.35, $"Badge '{label}' at {size}px must be centred, but is off by {x:0.00}, {y:0.00} pixels.");
+    }
+}
+// How far the middle of the ink is from the middle of the badge. A partly inked outer row or column counts by its strongest pixel.
+static (double X, double Y) InkOffset(uint[] pixels, int size)
+{
+    double Ink(int x, int y) => pixels[y * size + x] >> 24 == 255 ? (pixels[y * size + x] >> 16 & 255) / 255.0 : 0;
+    double Gap(Func<int, double> strongest) { var i = 0; while (strongest(i) < 0.1) i++; return i + 1 - strongest(i); }
+    double Column(int x) => Enumerable.Range(0, size).Max(y => Ink(x, y));
+    double Row(int y) => Enumerable.Range(0, size).Max(x => Ink(x, y));
+    return ((Gap(Column) - Gap(i => Column(size - 1 - i))) / 2, (Gap(Row) - Gap(i => Row(size - 1 - i))) / 2);
+}
+static int ClosedAreas(uint[] pixels, int size)
+{
+    // Ink is white and the accent has no red, so red tells them apart. The first fill starts outside the circle.
+    var seen = pixels.Select(p => (p >> 16 & 255) >= 96).ToArray();
+    var areas = -1;
+    for (var start = 0; start < seen.Length; start++)
+    {
+        if (seen[start]) continue;
+        areas++;
+        var open = new Stack<int>([start]);
+        seen[start] = true;
+        while (open.TryPop(out var at))
+            foreach (var (next, inside) in new[] { (at - 1, at % size > 0), (at + 1, at % size < size - 1), (at - size, at >= size), (at + size, at < size * (size - 1)) })
+                if (inside && !seen[next]) { seen[next] = true; open.Push(next); }
+    }
+    return areas;
+}
+if (OperatingSystem.IsWindows()) Check(ShellNative.DrawBadge("7", 16, 0xFFD700).Any(p => p >> 24 == 255 && (p >> 16 & 255) < 0x40), "A light accent must take black text.");
 // Tray icons: the smallest image at least the wanted size, else the largest, then the most colours; 0 in the directory means 256.
 static byte[] IconDirectory(params (int Width, int Bits)[] images)
 {

@@ -620,23 +620,32 @@ internal static unsafe class ShellNative
     /// black, whichever reads better. Returns straight-alpha 0xAARRGGBB pixels, top row first.</summary>
     internal static uint[] DrawBadge(string text, int size, uint accent)
     {
-        // Measured on a bitmap wider than the badge, so text that does not fit yet is seen whole; shrunk until it fits.
-        var wide = size * 2;
+        // Drawn at eight times the size and averaged down, which smooths the edges and centres the text to a fraction of a pixel.
+        const int scale = 8;
+        int wide = size * 2 * scale, high = size * scale;
+        // How far the text may reach from the centre, and a first font size, which is reduced until the text fits.
+        var reach = high * (text.Length > 2 ? 0.44 : 0.41);
+        var em = (int)(high * (text.Length == 1 ? 0.8 : 0.75));
         byte[] coverage;
         int top, bottom, left, right;
-        var em = (int)Math.Round(size * (text.Length == 1 ? 0.8 : 0.7));
         while (true)
         {
-            coverage = Ink(text, wide, size, em);
-            (top, bottom, left, right) = (size, -1, wide, -1);
-            for (var y = 0; y < size; y++)
+            // Three characters are drawn narrower than the font's own width, so that they can be taller.
+            // Small badges get bold text, whose strokes stay bright when averaged.
+            coverage = Ink(text, wide, high, em, text.Length > 2 ? (int)Math.Round(em * 0.42) : 0, size < 24 ? 700 : 600);
+            (top, bottom, left, right) = (high, -1, wide, -1);
+            for (var y = 0; y < high; y++)
                 for (var x = 0; x < wide; x++)
-                    if (coverage[y * wide + x] > 0) { top = Math.Min(top, y); bottom = Math.Max(bottom, y); left = Math.Min(left, x); right = Math.Max(right, x); }
-            if (right - left + 1 <= size * 0.8 || em <= 6) break;
-            em--;
+                    if (coverage[y * wide + x] > 127) { top = Math.Min(top, y); bottom = Math.Max(bottom, y); left = Math.Min(left, x); right = Math.Max(right, x); }
+            double middleX = (left + right) / 2.0, middleY = (top + bottom) / 2.0, farthest = 0;
+            for (var y = top; y <= bottom; y++)
+                for (var x = left; x <= right; x++)
+                    if (coverage[y * wide + x] > 127) farthest = Math.Max(farthest, Math.Sqrt((x - middleX) * (x - middleX) + (y - middleY) * (y - middleY)));
+            if (farthest <= reach || em <= scale) break;
+            em = Math.Max(scale, Math.Min(em - 1, (int)(em * reach / farthest)));
         }
         // Font metrics put digits below the middle of the line, so centre the inked pixels themselves.
-        var (shiftX, shiftY) = bottom < 0 ? (0, 0) : ((size - 1 - left - right) / 2, (size - 1 - top - bottom) / 2);
+        var (shiftX, shiftY) = bottom < 0 ? (0, 0) : ((left + right + 1 - high) / 2, (top + bottom + 1 - high) / 2);
 
         uint red = accent >> 16 & 255, green = accent >> 8 & 255, blue = accent & 255;
         var ink = 0.2126 * red + 0.7152 * green + 0.0722 * blue < 160 ? 255u : 0u;
@@ -645,21 +654,25 @@ internal static unsafe class ShellNative
         for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
             {
-                var alpha = Math.Clamp(radius - Math.Sqrt(Math.Pow(x + 0.5 - radius, 2) + Math.Pow(y + 0.5 - radius, 2)), 0, 1);
+                var alpha = Math.Clamp(radius + 0.5 - Math.Sqrt(Math.Pow(x + 0.5 - radius, 2) + Math.Pow(y + 0.5 - radius, 2)), 0, 1);
                 if (alpha == 0) continue;
-                int sx = x - shiftX, sy = y - shiftY;
-                var t = sx >= 0 && sx < wide && sy >= 0 && sy < size ? coverage[sy * wide + sx] : 0u;
+                var sum = 0u;
+                for (var sy = y * scale + shiftY; sy < (y + 1) * scale + shiftY; sy++)
+                    for (var sx = x * scale + shiftX; sx < (x + 1) * scale + shiftX; sx++)
+                        if (sx >= 0 && sx < wide && sy >= 0 && sy < high) sum += coverage[sy * wide + sx];
+                var t = sum / (scale * scale);
                 uint Mix(uint from) => (from * (255 - t) + ink * t + 127) / 255;
                 pixels[y * size + x] = (uint)Math.Round(alpha * 255) << 24 | Mix(red) << 16 | Mix(green) << 8 | Mix(blue);
             }
         return pixels;
     }
     // GDI draws the text as grey coverage on black; the circle and colours are composed in DrawBadge, since GDI has no alpha.
-    private static byte[] Ink(string text, int width, int height, int em)
+    // An average character width of 0 keeps the font's own.
+    private static byte[] Ink(string text, int width, int height, int em, int characterWidth, int weight)
     {
         var dc = CreateCompatibleDC(0);
         var bitmap = Dib(width, height, out var bits);
-        var font = CreateFont(-em, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe UI"); // FW_SEMIBOLD, DEFAULT_CHARSET, ANTIALIASED_QUALITY (grey, not ClearType)
+        var font = CreateFont(-em, characterWidth, 0, 0, weight, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe UI"); // DEFAULT_CHARSET, ANTIALIASED_QUALITY (grey, not ClearType)
         try
         {
             var oldBitmap = SelectObject(dc, bitmap);

@@ -91,6 +91,9 @@ internal sealed unsafe partial class WindowsHost
             case 0x1A or 0x15 or 0x320: // WM_SETTINGCHANGE, WM_SYSCOLORCHANGE, WM_DWMCOLORIZATIONCOLORCHANGED
                 windowEvents.SettingsChanged();
                 return null;
+            case 0x2E0: // WM_DPICHANGED; the window procedure resizes the window.
+                windowEvents.ScaleChanged();
+                return null;
         }
         if (id == TaskbarButtonCreated) windowEvents.TaskbarButtonCreated();
         return null;

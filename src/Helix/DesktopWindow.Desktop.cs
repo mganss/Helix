@@ -245,7 +245,7 @@ public sealed partial class DesktopWindow : IWindowEvents
     {
         if (owned) throw new InvalidOperationException("An owned window has no taskbar button; set the badge on its owner.");
     }
-    // Also after Explorer recreates the taskbar button and when the accent colour changes.
+    // Also after Explorer recreates the taskbar button and when the accent colour or the window's scaling changes.
     private void ApplyBadge(WindowHost host)
     {
         var (count, file, description) = badge;
@@ -506,6 +506,10 @@ public sealed partial class DesktopWindow : IWindowEvents
     void IWindowEvents.TaskbarButtonCreated() => Guard(() =>
     {
         if (progress.Value is not null) Host.SetProgress(progress.State, progress.Value);
+        if (badge.Count > 0 || badge.File is not null) ApplyBadge(Host);
+    });
+    void IWindowEvents.ScaleChanged() => Guard(() =>
+    {
         if (badge.Count > 0 || badge.File is not null) ApplyBadge(Host);
     });
     void IWindowEvents.MenuCommand(string id) => Guard(() => RunEvent(() => MenuItemClicked?.Invoke(id)));
