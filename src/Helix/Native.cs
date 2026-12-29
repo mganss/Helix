@@ -51,6 +51,7 @@ internal static unsafe class Native
                 SystemFrame = options.SystemFrame,
                 DebuggingPort = options.ResolveDebuggingPort(),
                 StartHidden = !options.ShowOnStart,
+                ShowBeforeLoad = options.ShowBeforeLoad,
                 Backdrop = options.Backdrop
             };
         try { host.SetBackground(background ?? options.BackgroundColor); return host.Create(title, options.Width, options.Height, owner); }

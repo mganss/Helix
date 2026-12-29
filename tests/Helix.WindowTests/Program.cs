@@ -5,6 +5,33 @@ namespace Helix.WindowTests;
 
 internal static class Program
 {
+    // A first page that throws ends Run with what it threw, also where the app cancels closing.
+    private static void CheckFailingFirstPage()
+    {
+        const string planted = "The first page failed.";
+        var failing = new DesktopWindow(new WindowOptions { Title = "Helix failing page", AppId = DesktopChecks.AppId }, () => throw new InvalidOperationException(planted));
+        failing.Closing += e => e.Cancel = true;
+        try { failing.Run(); }
+        catch (InvalidOperationException e) when (e.Message == planted) { return; }
+        throw new InvalidOperationException("Run did not throw what the first page threw.");
+    }
+
+    // A window hidden while its first page loads (as an app that hides to the tray on close does) stays hidden.
+    private static void CheckHiddenWhileLoading()
+    {
+        DesktopWindow window = null!;
+        window = new DesktopWindow(new WindowOptions { Title = "Helix hidden while loading", AppId = DesktopChecks.AppId, ShowBeforeLoad = true },
+            () => { window.Hide(); return Task.FromResult("<!doctype html><title>hidden</title>"); });
+        bool? visible = null;
+        _ = window.Ready.WaitAsync(TimeSpan.FromSeconds(20)).ContinueWith(ready =>
+        {
+            if (ready.IsCompletedSuccessfully) visible = window.IsVisible;
+            _ = window.CloseAsync();
+        }, TaskScheduler.Default);
+        window.Run();
+        if (visible != false) throw new InvalidOperationException($"A window hidden while loading: visible at Ready was {visible?.ToString() ?? "never read"}.");
+    }
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -17,8 +44,12 @@ internal static class Program
         if (!SingleInstance.Claim(DesktopChecks.AppId)) { Console.WriteLine("FAIL: another window test run is active."); return 1; }
         var manual = args.Contains("--manual") || args.Contains(NotificationChecks.LaunchArgument); // Only the manual app shows toasts a person clicks.
         var state = new ProbeState();
-        var window = new DesktopWindow(new WindowOptions
+        if (OperatingSystem.IsWindows() && !manual) { CheckFailingFirstPage(); CheckHiddenWhileLoading(); }
+        bool? shownAtFirstRender = null;
+        DesktopWindow window = null!;
+        window = new DesktopWindow(new WindowOptions
             {
+                ShowBeforeLoad = !manual,
                 Title = manual ? "Helix manual test" : "Helix window tests", AppId = DesktopChecks.AppId, PlacementKey = manual ? "manual" : null,
                 NotificationLaunchArgument = NotificationChecks.LaunchArgument,
                 AssetDirectory = Path.Combine(AppContext.BaseDirectory, "assets"), EmbeddedAssets = typeof(Program).Assembly,
@@ -27,6 +58,7 @@ internal static class Program
             async () =>
             {
                 state.Renders++;
+                shownAtFirstRender ??= window.IsVisible;
                 if (state.RenderDelay > 0) await Task.Delay(state.RenderDelay); // Lets EffectChecks coalesce renders.
                 return await new Helix.WindowTests.Views.Events { State = state }.RenderAsync();
             });
@@ -79,6 +111,7 @@ internal static class Program
                 // At Ready the window is shown and has given the page its focus: without a focus ring, and not taking it back from
                 // an element the app focuses then.
                 if (!window.IsVisible) throw new InvalidOperationException("Ready completed before the window was shown.");
+                if (windows && shownAtFirstRender != true) throw new InvalidOperationException("ShowBeforeLoad: the first page was rendered before the window was on screen.");
                 await Expect("document.activeElement === document.body && !document.querySelector(':focus-visible')", "true");
                 await Script("document.getElementById('search').focus()");
                 await Task.Delay(500);

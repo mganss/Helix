@@ -11,7 +11,8 @@ internal sealed unsafe partial class WindowsHost : WindowHost
     private const int HtClient = 1, HtCaption = 2;
     private const uint SysMinimize = 0xF020, SysMaximize = 0xF030, SysClose = 0xF060, SysRestore = 0xF120, SysKeyMenu = 0xF100;
     private const int Abort = unchecked((int)0x80004004);
-    private readonly string html, script, assets, userData;
+    private readonly string script, assets, userData;
+    private string html;
     private readonly string? iconPath;
     private readonly bool devTools;
     private readonly int minimumWidth, minimumHeight;
@@ -44,6 +45,7 @@ internal sealed unsafe partial class WindowsHost : WindowHost
     internal bool Resizable { get; set; } = true;
     internal bool SystemFrame { get; set; }
     internal bool StartHidden { get; set; }
+    internal bool ShowBeforeLoad { get; set; }
     internal int? DebuggingPort { get; set; }
     private string stage = "Environment creation";
     internal override string Stage => stage;
@@ -161,6 +163,12 @@ internal sealed unsafe partial class WindowsHost : WindowHost
     }
     private void Start()
     {
+        if (ShowBeforeLoad && !StartHidden)
+        {
+            // Painted now: the first page may keep the loop from painting for a while.
+            ShowWindow(window, initialShow);
+            UpdateWindow(window);
+        }
         using var callback = new ComCallback(Abi.CreateCoreWebView2EnvironmentCompletedHandler.Iid, (int status, nint value) =>
         {
             if (disposed) return;
@@ -172,6 +180,8 @@ internal sealed unsafe partial class WindowsHost : WindowHost
                 Com.Check(hr); Com.AddRef(value); composition = value; controller = Com.Query(value, Abi.Controller.Iid); nonClient = Com.Query(value, Abi.CompositionController4.Iid); ConfigureComposition(); Configure();
             }, OnError);
             Com.Check(((delegate* unmanaged[Stdcall]<nint,nint,nint,int>)Com.Method(environment, Abi.Environment3.CreateCoreWebView2CompositionController))(environment, window, completed.Pointer));
+            // The browser is starting; its callback waits for this.
+            if (InitialPage is { } render) html = render();
         }, OnError);
         // The debugging port goes through the options: the loader's environment variable is ignored in an elevated process.
         var options = DebuggingPort is { } port
@@ -311,8 +321,10 @@ internal sealed unsafe partial class WindowsHost : WindowHost
                 return;
             }
             Trace("Navigation succeeded"); WindowState(); ClientSize();
-            if (!StartHidden) ShowWindow(window, initialShow);
-            Com.Check(Com.SetInt(controller, Abi.Controller.MoveFocus, 0)); // Programmatic: Next would show a focus ring.
+            // Not again after ShowBeforeLoad: the app may have hidden the window meanwhile.
+            if (!StartHidden && !ShowBeforeLoad) ShowWindow(window, initialShow);
+            // Programmatic: Next would show a focus ring. Unchecked: WebView2 refuses it on a window hidden while loading.
+            _ = Com.SetInt(controller, Abi.Controller.MoveFocus, 0);
             events?.Loaded();
         });
         stage = "Bridge registration";

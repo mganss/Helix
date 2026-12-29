@@ -57,6 +57,7 @@ internal static unsafe partial class Win32
     [LibraryImport("user32.dll")] internal static partial int IsZoomed(nint window);
     [LibraryImport("user32.dll")] internal static partial int IsIconic(nint window);
     [LibraryImport("user32.dll")] internal static partial int ShowWindow(nint window, int command);
+    [LibraryImport("user32.dll")] internal static partial int UpdateWindow(nint window);
     [LibraryImport("user32.dll")] internal static partial int SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
     [LibraryImport("user32.dll")] internal static partial int GetClientRect(nint window, out Rect rect);
     [LibraryImport("user32.dll")] internal static partial int GetWindowRect(nint window, out Rect rect);

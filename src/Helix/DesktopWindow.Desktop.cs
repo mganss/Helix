@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using Helix.Interop;
 
@@ -388,15 +389,24 @@ public sealed partial class DesktopWindow : IWindowEvents
         hasRun = true;
         uiThread = Environment.CurrentManagedThreadId;
     }
-    private unsafe void CreateNative(WindowHost? owner)
+    // What the first page threw, when the host rendered it: Run rethrows it.
+    private ExceptionDispatchInfo? initialPageFailure;
+    // With renderWhileLoading the Windows host renders the first page once WebView2 is starting, so the two overlap.
+    private unsafe void CreateNative(WindowHost? owner, bool renderWhileLoading = false)
     {
-        var initial = RenderPageHtmlAsync().GetAwaiter().GetResult();
+        var initial = renderWhileLoading ? "" : RenderPageHtmlAsync().GetAwaiter().GetResult();
         self = GCHandle.Alloc(this);
         handle = Native.Create(options.Title, initial, BridgeSource.Script, options, &Receive, &Drain, GCHandle.ToIntPtr(self), owner, Background(SystemTheme.Current));
         if (handle == 0) throw new InvalidOperationException("Could not create the native window.");
         context = UiContext.OnThread!;
         context.Add(this);
         var host = Host;
+        if (renderWhileLoading)
+            host.InitialPage = () =>
+            {
+                try { return RenderPageHtmlAsync().GetAwaiter().GetResult(); }
+                catch (Exception e) { initialPageFailure = ExceptionDispatchInfo.Capture(e); throw; }
+            };
         onBattery = Desktop.OnBattery;
         host.Attach(this);
         host.LinkOpening = uri =>
