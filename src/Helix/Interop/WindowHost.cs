@@ -73,6 +73,8 @@ internal abstract class WindowHost : IDisposable
     internal abstract string Stage { get; }
     /// <summary>The handle <see cref="Native"/> hands out for this host.</summary>
     internal abstract nint Handle { get; }
+    /// <summary>Renders the first page while the web view starts, instead of before the window exists (Windows only).</summary>
+    internal Func<string>? InitialPage { get; set; }
     /// <summary>Runs after the window is destroyed, outside its window procedure.</summary>
     internal Action? Destroyed { get; set; }
     /// <summary>Asked before a link opens outside the app; false keeps it closed.</summary>

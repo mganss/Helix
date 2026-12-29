@@ -52,6 +52,8 @@ public sealed record WindowOptions
     public bool SystemFrame { get; init; }
     /// <summary>False: the window starts hidden (e.g. a tray app); call <see cref="DesktopWindow.Show"/> later.</summary>
     public bool ShowOnStart { get; init; } = true;
+    /// <summary>True: the window shows at once in the background color, not when the page has loaded. Windows only.</summary>
+    public bool ShowBeforeLoad { get; init; }
     /// <summary>Saves the window's position, size and maximized state when it closes, and restores them, under this name.</summary>
     public string? PlacementKey { get; init; }
     /// <summary>Serves files embedded with <c>&lt;HelixEmbeddedAssets&gt;wwwroot&lt;/HelixEmbeddedAssets&gt;</c> at
@@ -274,12 +276,13 @@ public sealed partial class DesktopWindow(WindowOptions options, Func<Task<strin
         ConsoleClose.Register(this);
         try
         {
-            CreateNative(null);
+            CreateNative(null, renderWhileLoading: OperatingSystem.IsWindows());
             var host = Host;
             host.Destroyed = Cleanup; // This window may close first while others stay open.
             MarkInstance(AppIdentity.Resolve(options.AppId));
             StartNotifications(Interop.ToastNative.ModelId(options.AppId));
             var result = host.Run();
+            initialPageFailure?.Throw();
             if (result < 0) throw host.Failure(result);
         }
         finally

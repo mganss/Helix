@@ -58,7 +58,8 @@ internal sealed unsafe partial class WindowsHost
         switch (id)
         {
             case 0x10: // WM_CLOSE
-                return windowEvents.Closing() ? null : 0;
+                // A window that failed closes without asking: an app that hides on close would linger without a page.
+                return result < 0 || windowEvents.Closing() ? null : 0;
             case 0x4A when ((CopyData*)lp)->Data == ShellNative.ForwardMarker: // WM_COPYDATA from SingleInstance
                 var forwarded = ShellNative.ReadForwarded(lp);
                 Activate();
